@@ -1,5 +1,6 @@
 """Functions for computing and verifying matchings in a graph."""
 
+from collections import deque
 from itertools import repeat
 
 import networkx as nx
@@ -9,6 +10,7 @@ __all__ = [
     "is_matching",
     "is_maximal_matching",
     "is_perfect_matching",
+    "max_cardinality_matching_gabow",
     "max_weight_matching",
     "min_weight_matching",
     "maximal_matching",
@@ -1144,5 +1146,697 @@ def max_weight_matching(G, maxcardinality=False, weight="weight"):
     # Verify that we reached the optimum solution (only for integer weights).
     if allinteger:
         verifyOptimum()
+
+    return matching_dict_to_set(mate)
+
+
+@not_implemented_for("multigraph")
+@not_implemented_for("directed")
+@nx._dispatchable
+def max_cardinality_matching_gabow(G):
+    r"""Compute a maximum cardinality matching using Gabow's algorithm.
+
+    A matching is a subset of edges in which no node occurs more than once.
+    A maximum cardinality matching is a matching with the largest possible
+    number of edges. This function finds one with the algorithm of Gabow
+    [1]_, which treats each search for augmenting paths as a maximum weight
+    matching problem: matched edges get weight 2 and unmatched edges weight
+    0, so that a maximum weight augmenting path is a shortest augmenting
+    path. Each iteration finds a maximal set of vertex-disjoint shortest
+    augmenting paths and augments along all of them, so
+    :math:`O(\sqrt{n})` iterations suffice, each taking
+    :math:`O((n + m) \alpha(n))` time.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+        Undirected graph. Self-loops are ignored.
+
+    Returns
+    -------
+    matching : set
+        A maximum cardinality matching of the graph, as a set of edges
+        ``(u, v)``. Each matched edge appears in only one orientation.
+
+    Raises
+    ------
+    NetworkXNotImplemented
+        If `G` is directed or a multigraph.
+
+    NetworkXAlgorithmError
+        If an internal consistency check fails. This indicates a bug in the
+        implementation, not a problem with the input graph.
+
+    See Also
+    --------
+    max_weight_matching
+    maximal_matching
+    networkx.algorithms.bipartite.matching.hopcroft_karp_matching
+
+    Notes
+    -----
+    Each iteration has two parts [1]_, [2]_:
+
+    1. One search of Edmonds' weighted matching algorithm, with the weights
+       above, finds the length of the shortest augmenting paths. Dual
+       adjustments are tracked by a single global counter :math:`\Delta`,
+       and edges wait in a FIFO bucket queue indexed by the value of
+       :math:`\Delta` at which they become tight; :math:`\Delta` never
+       exceeds :math:`n/2`. The blossoms formed before the last dual
+       adjustment are then contracted, giving a graph :math:`H` whose
+       augmenting paths correspond one-to-one to the shortest augmenting
+       paths of `G`.
+    2. A path-preserving depth-first search on :math:`H` finds a maximal set
+       of vertex-disjoint augmenting paths. Each one is lifted back to `G`
+       and the matching is augmented along it.
+
+    The loop stops when part 1 finds no augmenting path. The total running
+    time is :math:`O(\sqrt{n} (n + m) \alpha(n))`, where :math:`\alpha` is
+    the inverse Ackermann function from the union-find structure (union by
+    size and path compression) used for blossoms; this is
+    :math:`O(\sqrt{n} m \alpha(n))` when `G` has no isolated nodes.
+
+    This function is a port of the authors' C++ implementation
+    ``GabowBeautified.h``, published on Kurt Mehlhorn's companion page for
+    [2]_ (https://people.mpi-inf.mpg.de/~mehlhorn/CompanionPageGenMatchingImplementation.html)
+    and described in detail in [3]_. Its recursive procedures are written
+    with explicit stacks, so that long paths and cycles do not exceed
+    Python's recursion limit. It differs from that implementation in three
+    ways:
+
+    - The search starts from a greedy matching built by scanning the nodes:
+      each unmatched node is matched to its first unmatched neighbor. The
+      C++ implementation scans edges instead. Both are valid starting
+      matchings, but they can differ on the same graph and so lead to
+      different numbers of iterations.
+    - An edge taken from the bucket queue as a candidate for a blossom or an
+      augmenting path is first checked to be still tight, as in the authors'
+      later implementation ``GabowRevised.h`` from the same page.
+    - In part 1, a tight edge between two even nodes in different search
+      trees is recognized in constant time by comparing the roots of the
+      trees. The C++ implementation walks up both trees to decide this,
+      which can take :math:`\Theta(m \Delta)` time in one iteration; the
+      walk is done here only when the edge closes a blossom, where its cost
+      is bounded by the size of the blossom.
+
+    References
+    ----------
+    .. [1] Harold N. Gabow, "The Weighted Matching Approach to Maximum
+       Cardinality Matching", Fundamenta Informaticae 154 (2017), 109-130.
+       https://doi.org/10.3233/FI-2017-1555
+    .. [2] Kurt Mehlhorn and Romina Nobahari, "Gabow's O(sqrt(n) m) Maximum
+       Cardinality Matching Algorithm, Revisited", arXiv:2603.22909 (2026).
+       https://arxiv.org/abs/2603.22909
+    .. [3] Matin Ansaripour, Alireza Danaei and Kurt Mehlhorn, "Gabow's
+       Cardinality Matching Algorithm in General Graphs: Implementation and
+       Experiments", arXiv:2409.14849 (2024).
+       https://arxiv.org/abs/2409.14849
+
+    Examples
+    --------
+    >>> G = nx.Graph([(1, 2), (1, 3), (2, 3), (2, 4), (3, 5), (4, 5)])
+    >>> len(nx.max_cardinality_matching_gabow(G))
+    2
+
+    The Petersen graph has a perfect matching:
+
+    >>> G = nx.petersen_graph()
+    >>> M = nx.max_cardinality_matching_gabow(G)
+    >>> len(M), nx.is_perfect_matching(G, M)
+    (5, True)
+    """
+    return _max_cardinality_matching_gabow(G)
+
+
+def _max_cardinality_matching_gabow(G, *, greedy_init=True, stats=None):
+    """Implementation of :func:`max_cardinality_matching_gabow`.
+
+    The keyword arguments exist for the test suite only.
+
+    greedy_init : bool (default=True)
+        If False, start from the empty matching (as in Gabow's Fig. 1)
+        instead of the greedy matching.
+
+    stats : dict or None (default=None)
+        If a dict is given, it is filled with ``"iterations"``, a list with
+        one ``(path_length, augmentations)`` pair per iteration that found
+        an augmenting path; ``"stale_bucket_entries"``, the number of
+        bucket-queue entries that failed the tightness recheck; and
+        ``"climb_steps"``, a list with the number of Phase 1 climb steps
+        (walking up the search trees from a tight even-even edge) in each
+        iteration.
+    """
+    n = G.number_of_nodes()
+    if n == 0:
+        return set()
+
+    if stats is not None:
+        stats["iterations"] = []
+        stats["stale_bucket_entries"] = 0
+        stats["climb_steps"] = []
+
+    # Adjacency with self-loops removed once, up front (O(m)); self-loops
+    # can never appear in a matching, so they are silently dropped rather
+    # than rejected.
+    adj = {v: [u for u in G[v] if u != v] for v in G}
+
+    # `mate` follows the convention used by max_weight_matching: an
+    # unmatched vertex is simply absent as a key (never mapped to None).
+    mate = {}
+
+    if greedy_init:
+        for v in G:
+            if v in mate:
+                continue
+            for u in adj[v]:
+                if u not in mate:
+                    mate[v] = u
+                    mate[u] = v
+                    break
+    number_of_iterations = 0
+
+    class _UnionFind:
+        """Union-find with path compression and union by size, supporting a
+        forced logical representative after a union (``make_rep``) --
+        needed because a blossom's base vertex must remain the partition's
+        representative, which plain union-by-size does not by itself
+        guarantee.
+
+        Union by size on its own picks an essentially *arbitrary* winner
+        between the two roots being merged (whichever tree happens to be
+        bigger), which is almost never the specific vertex (the blossom
+        base) the algorithm needs `find` to report. So the physical tree
+        shape (``parent``/``size``, balanced by size and path-compressed
+        for O(alpha(n)) amortized find) is kept separate from the
+        logical identity each physical root
+        currently stands for (``rep``, forced explicitly by ``make_rep``
+        after the unions that form a blossom); `find` always resolves to
+        the physical root first, then looks up its current logical rep.
+
+        A fresh instance is created for every Phase 1 call, scoped
+        implicitly to whichever vertices are touched; this costs O(n) to
+        allocate, which summed over the O(sqrt(n)) phases contributes
+        O(n**1.5) additional overhead -- within the O(sqrt(n) * m) bound
+        whenever m = Omega(n), i.e. for any graph whose matching structure
+        actually requires multiple phases.
+        """
+
+        __slots__ = ("parent", "rep", "size")
+
+        def __init__(self, elements):
+            elements = list(elements)
+            self.parent = dict.fromkeys(elements, None)
+            for v in elements:
+                self.parent[v] = v
+            self.rep = dict(self.parent)
+            self.size = dict.fromkeys(elements, 1)
+
+        def _find_root(self, x):
+            parent = self.parent
+            root = x
+            while parent[root] != root:
+                root = parent[root]
+            while parent[x] != root:
+                parent[x], x = root, parent[x]
+            return root
+
+        def find(self, x):
+            return self.rep[self._find_root(x)]
+
+        def union(self, x, y):
+            rx, ry = self._find_root(x), self._find_root(y)
+            if rx == ry:
+                return
+            if self.size[rx] < self.size[ry]:
+                rx, ry = ry, rx
+            self.parent[ry] = rx
+            self.size[rx] += self.size[ry]
+
+        def make_rep(self, x):
+            root = self._find_root(x)
+            if self.rep[root] != x:
+                self.rep[root] = x
+
+    class _BucketQueue:
+        """Bucket priority queue indexed by dual-adjustment level Delta
+        (Sec. 5, "Dual adjustment steps"). Since Delta never exceeds n/2,
+        a fixed-size array of buckets gives O(1) insert/pop.
+        """
+
+        __slots__ = ("buckets", "size")
+
+        def __init__(self, size):
+            self.size = size
+            self.buckets = [deque() for _ in range(size)]
+
+        def insert(self, edge, d):
+            if d < self.size:
+                self.buckets[d].append(edge)
+
+        def pop(self, d):
+            if d >= self.size or not self.buckets[d]:
+                return None
+            return self.buckets[d].popleft()
+
+    def phase1():
+        """One search of Edmonds' algorithm (paper Sec. 3, Fig. 2)
+        specialized to weight-2/weight-0 cardinality matching. Returns a
+        dict describing the minor graph H if a maximum weight (= shortest)
+        augmenting path is found, else None.
+        """
+        # `label[v]` is "EVEN"/"ODD" for v's *current* blossom base once
+        # known, "UNLABELED" otherwise; free vertices start EVEN, every
+        # other vertex starts UNLABELED (matched vertices are only ever
+        # discovered by a grow step, never reset back to UNLABELED).
+        label = {v: ("EVEN" if v not in mate else "UNLABELED") for v in G}
+        parent = {}
+        # bd[v]/bDelta[v] let the current dual value of v be recovered
+        # lazily as bd[v] +/- (Delta - bDelta[v]) (sign per label), instead
+        # of updating every vertex's dual on every dual adjustment step.
+        bd = {v: 1 for v in G}
+        bDelta = {v: 0 for v in G}
+        # Bridges recorded while shrinking a blossom: for v inside a
+        # blossom with base b, (source_bridge[v], target_bridge[v]) is the
+        # non-matching edge that closes the blossom on v's side of it.
+        source_bridge = {}
+        target_bridge = {}
+        # `base` is Edmonds' S-bar blossom partition, live during this
+        # search; `dbase` accumulates the *maximal positive* blossoms
+        # (Construction of H -- ADM24, arXiv:2409.14849, Sec. 2.3.4) and
+        # is committed to only once per Delta level.
+        base = _UnionFind(G)
+        dbase = _UnionFind(G)
+        path1 = {}
+        path2 = {}
+        strue = 0
+        T = [v for v in G if v not in mate]
+        # The root (free vertex) of each vertex's search tree. Blossoms only
+        # merge vertices of one tree, so two even vertices are in different
+        # trees exactly when their roots differ.
+        tree_root = {v: v for v in T}
+        queue = _BucketQueue(n // 2 + 1)
+        Delta = 0
+
+        def d(v):
+            lbl = label[base.find(v)]
+            if lbl == "UNLABELED":
+                return 1
+            if lbl == "EVEN":
+                return bd[v] - (Delta - bDelta[v])
+            return bd[v] + (Delta - bDelta[v])
+
+        def scan_edge(u, z):
+            # Scan non-matching edge zu from z, which just became EVEN (or
+            # was just absorbed into a blossom with base EVEN).
+            if mate.get(u) == z or label[base.find(u)] == "ODD":
+                return
+            p = d(z) + d(u)
+            if label[u] == "UNLABELED":
+                queue.insert((z, u), Delta + p)
+            else:
+                queue.insert((z, u), Delta + p // 2)
+
+        def shrink_path(b, x, y, dunions):
+            v = base.find(x)
+            while v != b:
+                base.union(v, b)
+                dunions.append(v)
+                dunions.append(b)
+                v = mate[v]
+                base.union(v, b)
+                dunions.append(v)
+                dunions.append(b)
+                base.make_rep(b)
+                source_bridge[v] = x
+                target_bridge[v] = y
+                bd[v] = bd[v] + (Delta - bDelta[v])
+                bDelta[v] = Delta
+                for u in adj[v]:
+                    scan_edge(u, v)
+                v = base.find(parent[v])
+            dunions.append(b)
+            dunions.append(b)
+
+        for v in T:
+            for u in adj[v]:
+                scan_edge(u, v)
+
+        if stats is not None:
+            stats["climb_steps"].append(0)
+        found_sap = False
+        dunions = []
+        while 2 * Delta <= n:
+            while True:
+                e = queue.pop(Delta)
+                if e is None:
+                    break
+                x, y = e
+                if label[base.find(x)] != "EVEN":
+                    x, y = y, x
+                bx, by = base.find(x), base.find(y)
+                if y == mate.get(x) or bx == by or label[by] == "ODD":
+                    continue
+                if label[by] == "UNLABELED":
+                    # Grow step.
+                    z = mate[y]
+                    bd[y] = bd[z] = 1
+                    bDelta[y] = bDelta[z] = Delta
+                    parent[z] = y
+                    parent[y] = x
+                    tree_root[y] = tree_root[z] = tree_root[x]
+                    label[y] = "ODD"
+                    label[z] = "EVEN"
+                    T.append(y)
+                    T.append(z)
+                    for u in adj[z]:
+                        scan_edge(u, z)
+                elif (
+                    label[bx] == "EVEN"
+                    and (bd[x] - (Delta - bDelta[x])) + (bd[y] - (Delta - bDelta[y]))
+                    == 0
+                ):
+                    # label[by] == "EVEN" and the edge is currently tight:
+                    # blossom step or augmenting path. The tightness recheck
+                    # is necessary here (and only here -- see below) because
+                    # a bucket entry is inserted with a PREDICTED future pop
+                    # Delta computed from x/y's label at scan time; if y was
+                    # UNLABELED when scanned but later becomes ODD and then
+                    # EVEN (absorbed into a different blossom) before this
+                    # entry is popped, that prediction is stale -- d(y) now
+                    # follows the EVEN formula instead of the UNLABELED
+                    # constant the entry assumed, so the two sides no longer
+                    # sum to zero even though label[by] == "EVEN". Reference:
+                    # GabowRevised.h's Delta-loop has the equivalent check
+                    # `(label[base(y)] == EVEN) && (lcp[x] + lcp[y] == 2 *
+                    # Delta - 2)` guarding this exact branch and nothing else.
+                    # Written as the EVEN-branch of d(v) inlined directly
+                    # (bd[v] - (Delta - bDelta[v])) rather than as a call to
+                    # d(x) + d(y): the equivalent d(x) + d(y) == 0 is slower,
+                    # because d()'s own `label[base.find(v)]` dispatch
+                    # repeats the base.find() calls already done for bx/by
+                    # just above, on every popped entry -- this version
+                    # reuses bx (already computed) for the one label check
+                    # still needed and never calls base.find() again.
+                    # The sibling grow-step branch above (label[by] ==
+                    # "UNLABELED") needs no such recheck: EVEN is permanent
+                    # for the rest of this search once assigned, and d(v) ==
+                    # 1 unconditionally while v stays UNLABELED, so neither
+                    # side of a still-UNLABELED entry can have drifted since
+                    # it was scanned.
+                    if tree_root[x] != tree_root[y]:
+                        # Different search trees: xy completes an augmenting
+                        # path. Decided in O(1) instead of walking up both
+                        # trees to their roots: after the first augmenting
+                        # path the bucket is still drained (H must be
+                        # complete), and walking up for every such edge
+                        # would cost O(depth) each, Theta(m * Delta) in one
+                        # iteration in the worst case. GabowBeautified.h
+                        # walks up here (same cost); the walk below is now
+                        # done only for blossoms, where it is O(size of the
+                        # blossom) (Gabow Sec. 5).
+                        found_sap = True
+                        continue
+                    strue += 1
+                    hx, hy = bx, by
+                    path1[hx] = strue
+                    path2[hy] = strue
+                    climb = 0
+                    while (path1.get(hy) != strue and path2.get(hx) != strue) and (
+                        mate.get(hx) is not None or mate.get(hy) is not None
+                    ):
+                        climb += 1
+                        if mate.get(hx) is not None:
+                            hx = base.find(parent[mate[hx]])
+                            path1[hx] = strue
+                        if mate.get(hy) is not None:
+                            hy = base.find(parent[mate[hy]])
+                            path2[hy] = strue
+                    if stats is not None:
+                        stats["climb_steps"][-1] += climb
+                    if path1.get(hy) == strue or path2.get(hx) == strue:
+                        b = hy if path1.get(hy) == strue else hx
+                        shrink_path(b, x, y, dunions)
+                        shrink_path(b, y, x, dunions)
+                    else:
+                        found_sap = True
+                elif stats is not None:
+                    # label[by] == "EVEN" but the tightness recheck above
+                    # failed: a stale bucket entry, silently dropped.
+                    stats["stale_bucket_entries"] += 1
+                # Note: processing continues even after found_sap becomes
+                # True, draining every tight edge at this Delta level --
+                # H is defined by the *maximal* positive blossoms as of
+                # immediately before the last dual adjustment (Sec. 5,
+                # "Constructing graph H"), so every blossom step at the
+                # final Delta must be completed before H is built below.
+            if found_sap:
+                break
+            i = 0
+            while i < len(dunions):
+                u, v = dunions[i], dunions[i + 1]
+                if u == v:
+                    dbase.make_rep(u)
+                else:
+                    dbase.union(u, v)
+                i += 2
+            dunions.clear()
+            Delta += 1
+
+        if not found_sap:
+            return None
+
+        # Build H: contract every maximal positive blossom, keep the tight
+        # edges joining distinct blossoms (Sec. 3.3 / Sec. 5).
+        rep = {v: dbase.find(v) for v in T}
+        contracted_into = {}
+        mateHG = {}
+        is_edge_of_H = set()
+        for v in T:
+            contracted_into.setdefault(rep[v], []).append(v)
+            mateHG.setdefault(rep[v], None)
+        for u in T:
+            uh = rep[u]
+            for v in adj[u]:
+                vh = rep.get(v)
+                if vh is None or uh == vh:
+                    continue
+                w_e = 2 if mate.get(u) == v else 0
+                if d(u) + d(v) == w_e:
+                    is_edge_of_H.add((u, v))
+                    if w_e == 2:
+                        mateHG[uh] = vh
+                        mateHG[vh] = uh
+        return {
+            "rep": rep,
+            "contracted_into": contracted_into,
+            "mateHG": mateHG,
+            "is_edge_of_H": is_edge_of_H,
+            "dbase": dbase,
+            "label": label,
+            "parent": parent,
+            "source_bridge": source_bridge,
+            "target_bridge": target_bridge,
+            "Delta": Delta,
+        }
+
+    def phase2(H):
+        """Path-preserving depth-first search on H (paper Sec. 4, Fig. 4,
+        Gabow-Tarjan's ``find_ap_set``/``find_ap``) to find a maximal set
+        of vertex-disjoint augmenting paths, lift each one back to G and
+        augment along it. Returns the number of augmentations performed.
+
+        H's own blossom partition continues to use Phase 1's `dbase`
+        object: an H-node is exactly a `dbase` representative from Phase 1,
+        and a Phase 2 blossom step only ever merges such representatives
+        further, so no separate union-find is needed (mirrors the
+        reference implementation reusing the same partition).
+        """
+        rep = H["rep"]
+        contracted_into = H["contracted_into"]
+        mateHG = H["mateHG"]
+        is_edge_of_H = H["is_edge_of_H"]
+        dbase = H["dbase"]
+        label = H["label"]
+        parent = H["parent"]
+        source_bridge = H["source_bridge"]
+        target_bridge = H["target_bridge"]
+
+        labelHG = {}
+        parentHG = {}
+        even_timeHG = {}
+        bridgeHG = {}
+        tG = 0
+
+        def edge_iter_for(vh):
+            for v in contracted_into[vh]:
+                for u in adj[v]:
+                    if (v, u) in is_edge_of_H:
+                        yield (v, u)
+
+        def trace_HG(start_vh, start_uh):
+            """Recover the H-edges of the alternating path from start_vh to
+            start_uh (order does not matter -- augmenting only needs the
+            *set* of edges to flip, see augment()). Iterative version of
+            the paper's ``find_path_in_HG``.
+            """
+            edges = []
+            stack = [(start_vh, start_uh)]
+            while stack:
+                vh, uh = stack.pop()
+                if vh == uh:
+                    continue
+                if labelHG.get(vh) == "EVEN":
+                    mvh = mateHG[vh]
+                    pv, pu = parentHG[mvh]
+                    edges.append((pv, pu))
+                    other = pu if rep[pv] == mvh else pv
+                    stack.append((rep[other], uh))
+                else:
+                    bridge_v, bridge_u = bridgeHG[vh]
+                    edges.append((bridge_v, bridge_u))
+                    stack.append((rep[bridge_u], rep[mateHG[vh]]))
+                    stack.append((rep[bridge_v], uh))
+            return edges
+
+        def trace_G(start_v, start_u, mate_pairs):
+            """Recover the pairs to (re)match along the even-length
+            alternating path from start_v to start_u inside a single
+            Phase 1 blossom, via its recorded bridges. Iterative version
+            of the paper's ``find_path_in_G``.
+            """
+            stack = [(start_v, start_u)]
+            while stack:
+                v, u = stack.pop()
+                if v == u:
+                    continue
+                if label[v] == "EVEN":
+                    mv = mate[v]
+                    pv = parent[mv]
+                    mate_pairs.append((mv, pv))
+                    stack.append((pv, u))
+                else:
+                    sb = source_bridge[v]
+                    tb = target_bridge[v]
+                    mate_pairs.append((sb, tb))
+                    stack.append((sb, mate[v]))
+                    stack.append((tb, u))
+
+        def augment(h_edges):
+            mate_pairs = []
+            for u, v in h_edges:
+                mate_pairs.append((u, v))
+                trace_G(u, rep[u], mate_pairs)
+                trace_G(v, rep[v], mate_pairs)
+            for a, b in mate_pairs:
+                mate[a] = b
+                mate[b] = a
+
+        augmentations = 0
+        for root in list(contracted_into):
+            if mateHG.get(root) is not None or labelHG.get(root) is not None:
+                continue
+            labelHG[root] = "EVEN"
+            even_timeHG[root] = tG
+            tG += 1
+
+            stack = [[root, edge_iter_for(root)]]
+            found_h_edges = None
+            while stack:
+                vh, it = stack[-1]
+                nxt = next(it, None)
+                if nxt is None:
+                    stack.pop()
+                    continue
+                v, u = nxt
+                uh = rep[u]
+                if mateHG.get(vh) == uh:
+                    continue
+                if labelHG.get(uh) is None:
+                    parentHG[uh] = (v, u)
+                    mateHG_uh = mateHG.get(uh)
+                    if mateHG_uh is None:
+                        # y is free: xy plus the tree paths to the root
+                        # form an augmenting path (Fig. 4, line 2).
+                        labelHG[uh] = "ODD"
+                        found_h_edges = [(v, u)] + trace_HG(rep[v], root)
+                        break
+                    labelHG[uh] = "ODD"
+                    labelHG[mateHG_uh] = "EVEN"
+                    even_timeHG[mateHG_uh] = tG
+                    tG += 1
+                    stack.append([mateHG_uh, edge_iter_for(mateHG_uh)])
+                else:
+                    bh = dbase.find(vh)
+                    zh = dbase.find(uh)
+                    if bh != zh and even_timeHG.get(bh, -1) < even_timeHG.get(zh, -1):
+                        # Blossom step (Fig. 4, line 3 "equivalent test":
+                        # bh's blossom became outer strictly before zh's).
+                        tmp = []
+                        endpoints_of_M = []
+                        cur = zh
+                        while cur != bh:
+                            endpoints_of_M.append(cur)
+                            cur = mateHG[cur]
+                            endpoints_of_M.append(cur)
+                            # This walk visits the blossom's odd vertices
+                            # u_k, u_{k-1}, ..., u_1 in that order (using
+                            # Mehlhorn & Nobahari's notation [2]_, Sec.
+                            # 3.1: u_1 is closest to bh). Appending here and
+                            # pushing `tmp` onto `stack` below in the same
+                            # (u_k ... u_1) order puts u_1 on top, so it is
+                            # explored first -- matching the paper's
+                            # prescribed order and the reference C++'s
+                            # recursive exploration order (which visits u_1
+                            # first directly, via tmp.push_front + a plain
+                            # forall; the push/pop-order reversal here is
+                            # the standard transform for replacing that
+                            # recursion with an explicit stack). This order
+                            # is required by the proof that each iteration
+                            # finds a maximal set of augmenting paths
+                            # (Gabow's property (P1), Fig. 4 line 6; M&N Sec.
+                            # 3.2, "in this order!!!"). The reverse order
+                            # still returns a maximum matching but can need
+                            # more iterations (one extra in 2 of 8,010 test
+                            # runs).
+                            tmp.append(cur)
+                            pv, pu = parentHG[cur]
+                            other = pu if rep[pv] == cur else pv
+                            cur = dbase.find(rep[other])
+                        for node in endpoints_of_M:
+                            dbase.union(node, bh)
+                        dbase.make_rep(bh)
+                        for node in tmp:
+                            bridgeHG[node] = (v, u)
+                        for node in tmp:
+                            stack.append([node, edge_iter_for(node)])
+            if found_h_edges is not None:
+                augment(found_h_edges)
+                augmentations += 1
+
+        return augmentations
+
+    while True:
+        number_of_iterations += 1
+        H = phase1()
+        if H is None:
+            break
+        gained = phase2(H)
+        if stats is not None:
+            # A shortest augmenting path found at Delta has length 2*Delta - 1.
+            stats["iterations"].append((2 * H["Delta"] - 1, gained))
+        if gained == 0:
+            # Phase 1 found an sap, so Phase 2 must find at least one
+            # augmenting path in H (Corollary 3.3); this should be
+            # unreachable. Raising (rather than silently breaking) matters
+            # because a silent break would return a matching that is not
+            # maximum, with no indication that anything went wrong.
+            raise nx.NetworkXAlgorithmError(
+                "max_cardinality_matching_gabow: phase 1 found an "
+                "augmenting path but phase 2 found none in H, which "
+                "should be impossible (Corollary 3.3). This indicates a "
+                "bug in the algorithm, not a problem with the input "
+                "graph; the matching computed so far would not be "
+                "maximum."
+            )
 
     return matching_dict_to_set(mate)
