@@ -189,3 +189,13 @@ Laplacian
    :toctree: generated/
 
    laplacian_centrality
+
+.. _networkx.algorithms.centrality.knotty:
+
+Knotty
+------
+.. autosummary::
+   :toctree: generated/
+
+   knotty_centrality
+   knotty_center
