@@ -76,3 +76,42 @@ def test_exception():
     with pytest.raises(nx.NetworkXError):
         G = nx.MultiDiGraph()
         cytoscape_data(G, name="foo", ident="foo")
+
+
+def test_tuple_nodes():    
+    # Edge endpoints must match the node ids Cytoscape uses, even when
+    # node labels are tuples (e.g. from cartesian_product); gh-7962.
+    G = nx.DiGraph()
+    G.add_edge("a", "b")
+    C = nx.cartesian_product(G, G)
+    data = cytoscape_data(C)
+    node_ids = {n["data"]["id"] for n in data["elements"]["nodes"]}
+    assert node_ids == {"('a', 'a')", "('a', 'b')", "('b', 'a')", "('b', 'b')"}
+    for edge in data["elements"]["edges"]:
+        assert edge["data"]["source"] in node_ids
+        assert edge["data"]["target"] in node_ids
+    # The exported data must be valid Cytoscape input after JSON
+    # serialization: endpoints stay strings matching node ids.
+    dumped = json.loads(json.dumps(data))
+    node_ids = {n["data"]["id"] for n in dumped["elements"]["nodes"]}
+    for edge in dumped["elements"]["edges"]:
+        assert edge["data"]["source"] in node_ids
+        assert edge["data"]["target"] in node_ids
+    # In-memory round trip preserves the graph.
+    H = cytoscape_graph(data)
+    assert nx.is_isomorphic(C, H)
+
+
+def test_node_with_id_attribute():
+    # A node carrying an "id" attribute exports that id; edge endpoints
+    # must use it too, not the raw node label.
+    G = nx.Graph()
+    G.add_edge(1, 2)
+    G.add_node(2, id="two")
+    data = cytoscape_data(G)
+    assert data["elements"]["edges"][0]["data"] == {
+    "source": "1",
+    "target": "two",
+    }
+    H = cytoscape_graph(data)
+    assert H.has_edge(1, 2)
