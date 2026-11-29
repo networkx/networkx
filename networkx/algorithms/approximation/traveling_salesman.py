@@ -496,14 +496,22 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
         else:
             t_star.add_edge(v, u, **{weight: d})
 
-    # Find the node demands needed to neutralize the flow of t_star in G.
-    # Set them on a copy so that the input graph is not modified.
+    # Find the node demands needed to neutralize the flow of t_star in G. The
+    # demands are only an input to the min cost flow below, so write them under
+    # an attribute name no node already uses and drop it again afterwards. That
+    # leaves the input graph unchanged without copying it.
+    demand = "demand"
+    while any(demand in d for d in G.nodes.values()):
+        demand += "#"
     node_demands = {n: t_star.out_degree(n) - t_star.in_degree(n) for n in t_star}
-    flow_G = G.copy()
-    nx.set_node_attributes(flow_G, node_demands, "demand")
+    nx.set_node_attributes(G, node_demands, demand)
 
     # Find the min_cost_flow
-    flow_dict = nx.min_cost_flow(flow_G, "demand")
+    try:
+        flow_dict = nx.min_cost_flow(G, demand)
+    finally:
+        for n in node_demands:
+            del G.nodes[n][demand]
 
     # Build the flow into t_star
     for source, values in flow_dict.items():
