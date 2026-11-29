@@ -888,13 +888,20 @@ def transitive_closure(G, reflexive=False):
 
         for comp, reach in zip(scc_nodes, reach_by_scc):
             include_self = reflexive is True or (reflexive is False and len(comp) > 1)
+            defer_self = reflexive is False and len(comp) > 1
             for v in comp:
                 existing = tc_adj[v]
                 new_targets = reach - existing.keys()
+                add_self_last = False
                 if not include_self:
                     new_targets.discard(v)
+                elif defer_self and v in new_targets:
+                    new_targets.discard(v)
+                    add_self_last = True
                 if new_targets:
                     TC.add_edges_from((v, u) for u in new_targets)
+                if add_self_last:
+                    TC.add_edge(v, v)
         return TC
 
     for v in G:
