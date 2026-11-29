@@ -70,7 +70,7 @@ def cytoscape_data(G, name="name", ident="id"):
     edges = jsondata["elements"]["edges"]
 
     # Map each node to the id exported for it, so that edge endpoints
-        # match the node ids Cytoscape uses to connect them (gh-7962).
+    # match the node ids Cytoscape uses to connect them (gh-7962).
     node_ids = {}
     for i, j in G.nodes.items():
         n = {"data": j.copy()}
@@ -172,7 +172,7 @@ def cytoscape_graph(data, name="name", ident="id"):
     # Map each exported node id back to the node it stands for, so that
     # edge endpoints (which hold ids, gh-7962) resolve to the right nodes.
     id_to_node = {}
-for d in data["elements"]["nodes"]:
+    for d in data["elements"]["nodes"]:
         node_data = d["data"].copy()
         node = d["data"]["value"]
 
@@ -188,7 +188,7 @@ for d in data["elements"]["nodes"]:
     for d in data["elements"]["edges"]:
         edge_data = d["data"].copy()
         # Edge endpoints hold node ids; fall back to the raw value for
-                # data produced before ids were used (or written by hand).
+        # data produced before ids were used (or written by hand).
         sour = id_to_node.get(d["data"]["source"], d["data"]["source"])
         targ = id_to_node.get(d["data"]["target"], d["data"]["target"])
         if multigraph:
