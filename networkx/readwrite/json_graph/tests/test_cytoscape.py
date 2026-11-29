@@ -77,6 +77,7 @@ def test_exception():
         G = nx.MultiDiGraph()
         cytoscape_data(G, name="foo", ident="foo")
 
+
 def test_tuple_nodes():
     # Edge endpoints must match the node ids Cytoscape uses, even when
     # node labels are tuples (e.g. from cartesian_product); gh-7962.
