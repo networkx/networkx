@@ -71,7 +71,7 @@ def cytoscape_data(G, name="name", ident="id"):
 
     # Map each node to the id exported for it, so that edge endpoints
         # match the node ids Cytoscape uses to connect them (gh-7962).
-        node_ids = {}
+    node_ids = {}
 for i, j in G.nodes.items():
         n = {"data": j.copy()}
         node_id = j.get(ident) or str(i)
