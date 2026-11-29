@@ -77,8 +77,7 @@ def test_exception():
         G = nx.MultiDiGraph()
         cytoscape_data(G, name="foo", ident="foo")
 
-
-def test_tuple_nodes():    
+def test_tuple_nodes():
     # Edge endpoints must match the node ids Cytoscape uses, even when
     # node labels are tuples (e.g. from cartesian_product); gh-7962.
     G = nx.DiGraph()
@@ -109,9 +108,6 @@ def test_node_with_id_attribute():
     G.add_edge(1, 2)
     G.add_node(2, id="two")
     data = cytoscape_data(G)
-    assert data["elements"]["edges"][0]["data"] == {
-    "source": "1",
-    "target": "two",
-    }
+    assert data["elements"]["edges"][0]["data"] == {"source": "1", "target": "two"}
     H = cytoscape_graph(data)
     assert H.has_edge(1, 2)
