@@ -29,7 +29,7 @@ import os
 import typing
 import warnings
 from functools import partial
-from importlib.metadata import entry_points
+from importlib.metadata import EntryPoints, entry_points
 
 import networkx as nx
 
@@ -66,7 +66,7 @@ def _get_backends(group, *, load_and_call=False):
     The "nx_loopback" backend is removed if it exists, as it is only available during testing.
     A warning is displayed if an error occurs while loading a backend.
     """
-    items = entry_points(group=group)
+    items = _entry_points.select(group=group)
     rv = {}
     for ep in items:
         if not ep.name.isidentifier():
@@ -95,6 +95,11 @@ def _get_backends(group, *, load_and_call=False):
     rv.pop("nx_loopback", None)
     return rv
 
+
+# Load entry points only once for both backend and docs, gh-9062
+_entry_points = EntryPoints(
+    ep for ep in entry_points() if ep.group.startswith("networkx.")
+)
 
 # Note: "networkx" is in `backend_info` but ignored in `backends` and `config.backends`.
 # It is valid to use "networkx" as a backend argument and in `config.backend_priority`.
