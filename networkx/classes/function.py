@@ -46,6 +46,7 @@ __all__ = [
     "number_of_selfloops",
     "path_weight",
     "is_path",
+    "describe",
 ]
 
 
@@ -155,8 +156,32 @@ def degree_histogram(G):
     -----
     Note: the bins are width one, hence len(list) can be large
     (Order(number_of_edges))
+
+    Examples
+    --------
+    >>> G = nx.star_graph(5)
+
+    `degree_histogram` returns the "dense" frequency distribution, including
+    0's for all degree values that do not occur in the graph:
+
+    >>> nx.degree_histogram(G)
+    [0, 5, 0, 0, 0, 1]
+
+    The degree values can be made explicit with `enumerate`:
+
+    >>> # A mapping of {degree: number of nodes in `G` of that degree}
+    >>> dict(enumerate(nx.degree_histogram(G)))
+    {0: 0, 1: 5, 2: 0, 3: 0, 4: 0, 5: 1}
+
+    For a "sparse" representation of the degree frequency distribution that
+    directly maps degree value: number of occurrences (omitting the 0's), use
+    `collections.Counter` instead:
+
+    >>> from collections import Counter
+    >>> Counter(d for _, d in G.degree)
+    Counter({1: 5, 5: 1})
     """
-    counts = Counter(d for n, d in G.degree())
+    counts = Counter(d for _, d in G.degree)
     return [counts.get(i, 0) for i in range(max(counts) + 1 if counts else 0)]
 
 
@@ -312,7 +337,7 @@ def add_cycle(G_to_add_to, nodes_for_cycle, **attr):
     ----------
     G_to_add_to : graph
         A NetworkX graph
-    nodes_for_cycle: iterable container
+    nodes_for_cycle : iterable container
         A container of nodes.  A cycle will be constructed from
         the nodes (in order) and added to the graph.
     attr : keyword arguments, optional (default= no attributes)
@@ -447,6 +472,32 @@ def edge_subgraph(G, edges):
     [0, 1, 3, 4]
     >>> list(H.edges)
     [(0, 1), (3, 4)]
+
+    For multi graphs, `edges` must include the edge keys:
+
+    >>> G = nx.MultiGraph(G)
+    >>> H = nx.edge_subgraph(G, [(0, 1, 0), (3, 4, 0)])
+    >>> list(H.edges)
+    [(0, 1, 0), (3, 4, 0)]
+
+    Edge attributes can be used to filter multiedges:
+
+    >>> G.add_edge(0, 1, color="blue")
+    1
+    >>> G.add_edge(0, 1, color="green", weight=10)
+    2
+    >>> H = nx.edge_subgraph(
+    ...     G,
+    ...     (
+    ...         (u, v, k)
+    ...         for u, v, k, clr in G.edges(keys=True, data="color")
+    ...         if clr == "green"
+    ...     ),
+    ... )
+    >>> H.edges(keys=True, data=True)
+    MultiEdgeDataView([(0, 1, 2, {'color': 'green', 'weight': 10})])
+
+
     """
     nxf = nx.filters
     edges = set(edges)
@@ -679,7 +730,7 @@ def get_node_attributes(G, name, default=None):
     name : string
        Attribute name
 
-    default: object (default=None)
+    default : object (default=None)
        Default value of the node attribute if there is no value set for that
        node in graph. If `None` then nodes without this attribute are not
        included in the returned dict.
@@ -729,6 +780,8 @@ def remove_node_attributes(G, *attr_names, nbunch=None):
     >>> nx.get_node_attributes(G, "color")
     {}
     """
+    if not attr_names:
+        return
 
     if nbunch is None:
         nbunch = G.nodes()
@@ -740,6 +793,7 @@ def remove_node_attributes(G, *attr_names, nbunch=None):
                     del d[attr]
                 except KeyError:
                     pass
+    nx._clear_cache(G)
 
 
 @nx._dispatchable(preserve_edge_attrs=True, mutates_input=True)
@@ -892,7 +946,7 @@ def get_edge_attributes(G, name, default=None):
     name : string
        Attribute name
 
-    default: object (default=None)
+    default : object (default=None)
        Default value of the edge attribute if there is no value set for that
        edge in graph. If `None` then edges without this attribute are not
        included in the returned dict.
@@ -945,6 +999,9 @@ def remove_edge_attributes(G, *attr_names, ebunch=None):
     >>> nx.get_edge_attributes(G, "weight")
     {}
     """
+    if not attr_names:
+        return
+
     if ebunch is None:
         ebunch = G.edges(keys=True) if G.is_multigraph() else G.edges()
 
@@ -958,6 +1015,7 @@ def remove_edge_attributes(G, *attr_names, ebunch=None):
                     del d[attr]
                 except KeyError:
                     pass
+    nx._clear_cache(G)
 
 
 def all_neighbors(graph, node):
@@ -1108,7 +1166,7 @@ def is_weighted(G, edge=None, weight="weight"):
         A 2-tuple specifying the only edge in `G` that will be tested. If
         None, then every edge in `G` is tested.
 
-    weight: string, optional
+    weight : string, optional
         The attribute name used to query for edge weights.
 
     Returns
@@ -1162,7 +1220,7 @@ def is_negatively_weighted(G, edge=None, weight="weight"):
         A 2-tuple specifying the only edge in `G` that will be tested. If
         None, then every edge in `G` is tested.
 
-    weight: string, optional
+    weight : string, optional
         The attribute name used to query for edge weights.
 
     Returns
@@ -1416,10 +1474,10 @@ def path_weight(G, path, weight):
     G : graph
         A NetworkX graph.
 
-    path: list
+    path : list
         A list of node labels which defines the path to traverse
 
-    weight: string
+    weight : string
         A string indicating which edge attribute to use for path cost
 
     Returns
@@ -1444,3 +1502,110 @@ def path_weight(G, path, weight):
         else:
             cost += G._adj[node][nbr][weight]
     return cost
+
+
+def describe(G, describe_hook=None):
+    """Prints a description of the graph G.
+
+    By default, the description includes some basic properties of the graph.
+    You can also provide additional functions to compute and include
+    more properties in the description.
+
+    Parameters
+    ----------
+    G : graph
+        A NetworkX graph.
+
+    describe_hook : callable, optional (default=None)
+        A function that takes a graph as input and returns a
+        dictionary of additional properties to include in the description.
+        The keys of the dictionary are the property names, and the values
+        are the corresponding property values.
+
+    Examples
+    --------
+    >>> G = nx.path_graph(5)
+    >>> nx.describe(G)
+    Number of nodes                : 5
+    Number of edges                : 4
+    Directed                       : False
+    Multigraph                     : False
+    Tree                           : True
+    Bipartite                      : True
+    Average degree (min, max)      : 1.60 (1, 2)
+    Number of connected components : 1
+    Density                        : 0.4
+
+    >>> def augment_description(G):
+    ...     return {"Average Shortest Path Length": nx.average_shortest_path_length(G)}
+    >>> nx.describe(G, describe_hook=augment_description)
+    Number of nodes                : 5
+    Number of edges                : 4
+    Directed                       : False
+    Multigraph                     : False
+    Tree                           : True
+    Bipartite                      : True
+    Average degree (min, max)      : 1.60 (1, 2)
+    Number of connected components : 1
+    Density                        : 0.4
+    Average Shortest Path Length   : 2.0
+
+    >>> G.name = "Path Graph of 5 nodes"
+    >>> nx.describe(G)
+    Name of Graph                  : Path Graph of 5 nodes
+    Number of nodes                : 5
+    Number of edges                : 4
+    Directed                       : False
+    Multigraph                     : False
+    Tree                           : True
+    Bipartite                      : True
+    Average degree (min, max)      : 1.60 (1, 2)
+    Number of connected components : 1
+    Density                        : 0.4
+
+    """
+    info_dict = _create_describe_info_dict(G)
+
+    if describe_hook is not None:
+        additional_info = describe_hook(G)
+        info_dict.update(additional_info)
+
+    max_key_len = max(len(k) for k in info_dict)
+    for key, val in info_dict.items():
+        print(f"{key:<{max_key_len}} : {val}")
+
+
+def _create_describe_info_dict(G):
+    info = {}
+    if G.name != "":
+        info["Name of Graph"] = G.name
+    info.update(
+        {
+            "Number of nodes": len(G),
+            "Number of edges": G.number_of_edges(),
+            "Directed": G.is_directed(),
+            "Multigraph": G.is_multigraph(),
+            "Tree": nx.is_tree(G),
+            "Bipartite": nx.is_bipartite(G),
+        }
+    )
+    if len(G) == 0:
+        return info
+
+    degree_values = dict(nx.degree(G)).values()
+    avg_degree = sum(degree_values) / len(G)
+    max_degree, min_degree = max(degree_values), min(degree_values)
+    info["Average degree (min, max)"] = f"{avg_degree:.2f} ({min_degree}, {max_degree})"
+
+    if G.is_directed():
+        info["Number of strongly connected components"] = (
+            nx.number_strongly_connected_components(G)
+        )
+        info["Number of weakly connected components"] = (
+            nx.number_weakly_connected_components(G)
+        )
+    else:
+        info["Number of connected components"] = nx.number_connected_components(G)
+    # Add density after number of components
+    info["Density"] = nx.density(G)
+    return info

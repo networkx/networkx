@@ -20,13 +20,15 @@ doc/auto_examples
 doc/modules
 doc/reference/generated
 doc/reference/algorithms/generated
-doc/reference/algorithms/shortest_paths/generated
 doc/reference/classes/generated
 doc/reference/readwrite/generated
 doc/path.to.file
 
 examples/advanced/edgelist.utf-8
 examples/basic/grid.edgelist
+examples/geospatial/cache
+examples/geospatial/graph.gpkg
+examples/geospatial/graph.graphml
 
 # Generated when 'python setup_egg.py'
 networkx.egg-info/
@@ -62,3 +64,6 @@ networkx-dev/
 # Benchmark products
 benchmarks/env
 benchmarks/results
+
+# Pixi
+.pixi/

@@ -1023,7 +1023,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        cw, ccw: node
+        cw, ccw : node
             End node of reference edge.
             Omit or pass `None` if adding the first out-half-edge of `start_node`.
 
@@ -1151,7 +1151,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        reference_neighbor: node
+        reference_neighbor : node
             End node of reference edge.
 
         Raises
@@ -1180,7 +1180,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        reference_neighbor: node
+        reference_neighbor : node
             End node of reference edge.
 
         Raises
@@ -1242,7 +1242,7 @@ class PlanarEmbedding(nx.DiGraph):
 
         Parameters
         ----------
-        ebunch: list or container of edge tuples
+        ebunch : list or container of edge tuples
             Each pair of half-edges between the nodes given in the tuples
             will be removed from the graph. The nodes can be passed as:
 
@@ -1353,7 +1353,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of half-edge.
         w : node
             End node of half-edge.
-        mark_half_edges: set, optional
+        mark_half_edges : set, optional
             Set to which all encountered half-edges are added.
 
         Returns
@@ -1379,6 +1379,31 @@ class PlanarEmbedding(nx.DiGraph):
             mark_half_edges.add((prev_node, cur_node))
 
         return face_nodes
+
+    def faces(self):
+        """Generate facial boundary walks from this planar embedding.
+
+        Yields
+        ------
+        face : list
+            A facial boundary walk as a node sequence in cyclic order.
+            Walks are not guaranteed to be simple cycles: vertices can repeat,
+            for example around bridges or articulation points.
+
+        Notes
+        -----
+        This method traverses each directed half-edge exactly once.
+        For disconnected embeddings, a unique global outer face is not
+        distinguished by the combinatorial embedding.
+        When the embedding is obtained from :func:`check_planarity`,
+        self-loops are not represented and parallel edges are merged
+        before the embedding is constructed.
+        """
+        visited_half_edges = set()
+        for v in self:
+            for w in self.neighbors_cw_order(v):
+                if (v, w) not in visited_half_edges:
+                    yield self.traverse_face(v, w, mark_half_edges=visited_half_edges)
 
     def is_directed(self):
         """A valid PlanarEmbedding is undirected.

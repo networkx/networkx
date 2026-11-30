@@ -1,5 +1,7 @@
 """Unit tests for layout functions."""
 
+import itertools
+
 import pytest
 
 import networkx as nx
@@ -188,6 +190,12 @@ class TestLayout:
         pos = nx.circular_layout(self.Gi)
         npos = nx.forceatlas2_layout(self.Gi, pos=pos)
 
+    def test_smoke_initial_pos_nonarray_forceatlas2(self):
+        # See gh-8451
+        pos = nx.circular_layout(self.Gi)
+        pos = {key: tuple(value) for key, value in pos.items()}
+        npos = nx.forceatlas2_layout(self.Gi, pos=pos)
+
     def test_smoke_initial_pos_fruchterman_reingold(self):
         pos = nx.circular_layout(self.Gi)
         npos = nx.fruchterman_reingold_layout(self.Gi, pos=pos)
@@ -195,6 +203,24 @@ class TestLayout:
     def test_smoke_initial_pos_arf(self):
         pos = nx.circular_layout(self.Gi)
         npos = nx.arf_layout(self.Gi, pos=pos)
+
+    @pytest.mark.parametrize("method", ("force", "energy"))
+    @pytest.mark.parametrize(
+        "layout_fn", (nx.spring_layout, nx.fruchterman_reingold_layout)
+    )
+    def test_zero_iterations_fruchterman_reingold(self, method, layout_fn):
+        pos = nx.circular_layout(self.Gi)
+        npos = layout_fn(self.Gi, pos=pos, method=method, iterations=0, scale=None)
+        assert pos.keys() == npos.keys()
+        for node, p in npos.items():
+            assert np.allclose(pos[node], p)
+
+    def test_zero_iterations_arf(self):
+        pos = nx.circular_layout(self.Gi)
+        npos = nx.arf_layout(self.Gi, pos=pos, max_iter=0)
+        assert pos.keys() == npos.keys()
+        for node, p in npos.items():
+            assert np.allclose(pos[node], p)
 
     def test_fixed_node_fruchterman_reingold(self):
         # Dense version (numpy based)
@@ -206,6 +232,10 @@ class TestLayout:
         npos = nx.spring_layout(self.bigG, pos=pos, fixed=[(0, 0)])
         for axis in range(2):
             assert pos[(0, 0)][axis] == pytest.approx(npos[(0, 0)][axis], abs=1e-7)
+        # Empty fixed list - see gh-8446
+        pos = nx.circular_layout(self.Gi)
+        npos = nx.spring_layout(self.Gi, pos=pos, fixed=[])
+        assert len(npos) == len(pos)
 
     def test_center_parameter(self):
         G = nx.path_graph(1)
@@ -567,13 +597,48 @@ def test_bipartite_layout_default_nodes_raises_non_bipartite_input():
     pos = nx.bipartite_layout(G, nodes=[2, 3])
 
 
-def test_bipartite_layout_default_nodes():
-    G = nx.complete_bipartite_graph(3, 3)
+@pytest.mark.parametrize("G", [nx.complete_bipartite_graph(3, 3), nx.path_graph(4)])
+def test_bipartite_layout_default_nodes(G):
     pos = nx.bipartite_layout(G)  # no nodes specified
     # X coords of nodes should be the same within the bipartite sets
     for nodeset in nx.bipartite.sets(G):
         xs = [pos[k][0] for k in nodeset]
         assert all(x == pytest.approx(xs[0]) for x in xs)
+
+
+def test_bipartite_layout_deterministic_order():
+    """Ensure bipartite_layout places nodes the same way on every run."""
+    G = nx.Graph([("a1", "b1"), ("a1", "b2"), ("a2", "b2"), ("a3", "b3")])
+    top_nodes = ["a1", "a2", "a3"]
+    pos = nx.bipartite_layout(G, nodes=top_nodes)
+    xs = {n: pos[n][0] for n in G}
+    # All top nodes share one x-coordinate (one column)
+    assert all(xs[n] == pytest.approx(xs["a1"]) for n in top_nodes)
+
+
+@pytest.mark.parametrize("nodes", [["a3", "a2", "a1"], {"a3", "a2", "a1"}])
+def test_bipartite_layout_top_nodes_in_graph_order(nodes):
+    """The top column follows G's node order, whatever the order of `nodes`."""
+    G = nx.Graph([("a1", "b1"), ("a2", "b1"), ("a3", "b2")])
+    pos = nx.bipartite_layout(G, nodes=nodes)
+    assert list(pos)[:3] == ["a1", "a2", "a3"]
+    assert pos["a1"][1] < pos["a2"][1] < pos["a3"][1]
+
+
+def test_bipartite_layout_default_nodes_in_graph_order():
+    """Node position follows node insertion order in G with default nodes=None"""
+    G = nx.Graph([("a1", "b1"), ("a2", "b1"), ("a3", "b2"), ("a2", "b2"), ("a4", "b2")])
+    pos = nx.bipartite_layout(G)
+    # Unpack the x-y coordinates of the layout for convenience
+    xs = {n: pos[n][0] for n in G}
+    ys = {n: pos[n][1] for n in G}
+    # Check the x-coordinate corresponds to the correct partition
+    top, bottom = ("a1", "a2", "a3", "a4"), ("b1", "b2")
+    assert all(xs[n] == xs["a1"] for n in top)
+    assert all(xs[n] == xs["b1"] for n in bottom)
+    # Check that the y-coordinate reflects node insertion order in G
+    assert all(ys[n0] < ys[n1] for n0, n1 in itertools.pairwise(top))
+    assert all(ys[n0] < ys[n1] for n0, n1 in itertools.pairwise(bottom))
 
 
 @pytest.mark.parametrize(
@@ -602,6 +667,26 @@ def test_layouts_negative_dim(layout):
     )
     with pytest.raises(ValueError, match=valid_err_msgs):
         layout(G, dim=-1)
+
+
+@pytest.mark.parametrize(
+    "layout",
+    [
+        nx.random_layout,
+        nx.circular_layout,
+        nx.kamada_kawai_layout,
+        nx.spring_layout,
+        nx.spectral_layout,
+    ],
+)
+@pytest.mark.parametrize("dim", [3, 4, 5])
+def test_dim_parameter(layout, dim):
+    """Test layouts that support unrestricted dim kwarg."""
+    G = nx.path_graph(4)
+    pos = layout(G, dim=dim)
+    assert len(pos) == len(G)
+    for coords in pos.values():
+        assert len(coords) == dim
 
 
 @pytest.mark.parametrize(

@@ -19,10 +19,6 @@ NetworkX
     :target: https://pypi.python.org/pypi/networkx
 
 .. image::
-    https://img.shields.io/github/labels/networkx/networkx/good%20first%20issue?color=green&label=contribute
-    :target: https://github.com/networkx/networkx/contribute
-
-.. image::
     https://insights.linuxfoundation.org/api/badge/health-score?project=networkx
     :target: https://insights.linuxfoundation.org/project/networkx
 
@@ -89,7 +85,7 @@ License
 
 Released under the `3-clause BSD license <https://github.com/networkx/networkx/blob/main/LICENSE.txt>`_::
 
-    Copyright (c) 2004-2025, NetworkX Developers
+    Copyright (c) 2004-2026, NetworkX Developers
     Aric Hagberg <hagberg@lanl.gov>
     Dan Schult <dschult@colgate.edu>
     Pieter Swart <swart@lanl.gov>

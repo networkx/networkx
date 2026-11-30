@@ -29,7 +29,7 @@ import os
 import typing
 import warnings
 from functools import partial
-from importlib.metadata import entry_points
+from importlib.metadata import EntryPoints, entry_points
 
 import networkx as nx
 
@@ -66,7 +66,7 @@ def _get_backends(group, *, load_and_call=False):
     The "nx_loopback" backend is removed if it exists, as it is only available during testing.
     A warning is displayed if an error occurs while loading a backend.
     """
-    items = entry_points(group=group)
+    items = _entry_points.select(group=group)
     rv = {}
     for ep in items:
         if not ep.name.isidentifier():
@@ -95,6 +95,11 @@ def _get_backends(group, *, load_and_call=False):
     rv.pop("nx_loopback", None)
     return rv
 
+
+# Load entry points only once for both backend and docs, gh-9062
+_entry_points = EntryPoints(
+    ep for ep in entry_points() if ep.group.startswith("networkx.")
+)
 
 # Note: "networkx" is in `backend_info` but ignored in `backends` and `config.backends`.
 # It is valid to use "networkx" as a backend argument and in `config.backend_priority`.
@@ -1841,7 +1846,19 @@ class _dispatchable:
                 assert G1._adj == G2._adj
             else:
                 assert set(G1) == set(G2)
-                assert set(G1.edges) == set(G2.edges)
+                if G1.is_directed():
+                    assert set(G1.edges) == set(G2.edges)
+                # Use frozensets to ignore source/target ordering within edges
+                # for undirected graphs.
+                else:
+                    # Preserve position of the edge key for MultiGraphs.
+                    if G1.is_multigraph():
+                        G1_edges = {(frozenset((u, v)), key) for u, v, key in G1.edges}
+                        G2_edges = {(frozenset((u, v)), key) for u, v, key in G2.edges}
+                    else:
+                        G1_edges = {frozenset(e) for e in G1.edges}
+                        G2_edges = {frozenset(e) for e in G2.edges}
+                    assert G1_edges == G2_edges
 
         if compare_inputs_to_nx:
             # Special-case algorithms that mutate input graphs

@@ -13,6 +13,7 @@ General guidelines for writing good tests:
 """
 
 import os
+import subprocess
 import warnings
 from importlib.metadata import entry_points
 
@@ -41,7 +42,18 @@ def pytest_addoption(parser):
 
 
 def pytest_configure(config):
+    # Add slow marker
     config.addinivalue_line("markers", "slow: mark test as slow to run")
+
+    # If xdist is installed and tests are being run in parallel (i.e. numworkers
+    # is >1), then force OMP_NUM_THREADS to 1 to prevent oversubscription in
+    # functions that implicitly depend on e.g. BLAS (layouts e.g.)
+    if config.pluginmanager.hasplugin("xdist"):
+        num_workers = config.getoption("numprocesses", default=None)
+        if num_workers is not None:
+            os.environ["OMP_NUM_THREADS"] = "1"
+
+    # Hooks for backend testing
     backend = config.getoption("--backend")
     if backend is None:
         backend = os.environ.get("NETWORKX_TEST_BACKEND")
@@ -121,6 +133,15 @@ def set_warnings():
     warnings.filterwarnings(
         "ignore", category=DeprecationWarning, message="metric_closure is deprecated"
     )
+    warnings.filterwarnings(
+        "ignore", category=DeprecationWarning, message="\n\nbfs_predecessors"
+    )
+    warnings.filterwarnings(
+        "ignore", category=DeprecationWarning, message="The p2g module"
+    )
+    # NOTE: pydot is a common source of deprecation warnings from its underlying
+    # dependencies - notably pyparsing. Filter these warnings out.
+    warnings.filterwarnings("ignore", category=DeprecationWarning, module="pydot")
 
 
 @pytest.fixture(autouse=True)
@@ -168,8 +189,11 @@ except ImportError:
 try:
     import pydot
 
+    # Pydot also requires graphviz to be installed for layouts
+    subprocess.check_output("dot -V".split())
+
     has_pydot = True
-except ImportError:
+except (ImportError, FileNotFoundError):
     has_pydot = False
 
 try:
@@ -179,13 +203,21 @@ try:
 except ImportError:
     has_sympy = False
 
+try:
+    import lxml
+
+    has_lxml = True
+except ImportError:
+    has_lxml = False
+
 
 # List of files that pytest should ignore
 
-collect_ignore = []
+collect_ignore = ["readwrite/p2g.py"]
 
 needs_numpy = [
     "algorithms/approximation/traveling_salesman.py",
+    "algorithms/approximation/density.py",
     "algorithms/centrality/current_flow_closeness.py",
     "algorithms/centrality/laplacian.py",
     "algorithms/node_classification.py",
@@ -216,6 +248,7 @@ needs_scipy = [
     "algorithms/centrality/subgraph_alg.py",
     "algorithms/communicability_alg.py",
     "algorithms/community/divisive.py",
+    "algorithms/community/bipartitions.py",
     "algorithms/distance_measures.py",
     "algorithms/link_analysis/hits_alg.py",
     "algorithms/link_analysis/pagerank_alg.py",
@@ -243,6 +276,7 @@ needs_pandas = ["convert_matrix.py"]
 needs_pygraphviz = ["drawing/nx_agraph.py"]
 needs_pydot = ["drawing/nx_pydot.py"]
 needs_sympy = ["algorithms/polynomials.py"]
+needs_lxml = ["readwrite/graphml.py"]
 
 if not has_numpy:
     collect_ignore += needs_numpy
@@ -258,3 +292,5 @@ if not has_pydot:
     collect_ignore += needs_pydot
 if not has_sympy:
     collect_ignore += needs_sympy
+if not has_lxml:
+    collect_ignore += needs_lxml

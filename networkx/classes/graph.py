@@ -14,8 +14,7 @@ from functools import cached_property
 import networkx as nx
 from networkx import convert
 from networkx.classes.coreviews import AdjacencyView
-from networkx.classes.reportviews import DegreeView, EdgeView, NodeView
-from networkx.exception import NetworkXError
+from networkx.classes.reportviews import DegreeView, EdgeView, NodeView, _nbunch_iter
 
 __all__ = ["Graph"]
 
@@ -343,7 +342,7 @@ class Graph:
     # in order to provide a backend that allows class instantiation, this method
     # can be overridden to return your own backend graph class.
     @nx._dispatchable(name="graph__new__", graphs=None, returns_graph=True)
-    def __new__(cls, incoming_graph_data=None, **attr):
+    def __new__(cls, *args, **kwargs):
         return object.__new__(cls)
 
     def __init__(self, incoming_graph_data=None, **attr):
@@ -694,7 +693,7 @@ class Graph:
             nbrs = list(adj[n])  # list handles self-loops (allows mutation)
             del self._node[n]
         except KeyError as err:  # NetworkXError if n not in self
-            raise NetworkXError(f"The node {n} is not in the graph.") from err
+            raise nx.NetworkXError(f"The node {n} is not in the graph.") from err
         for u in nbrs:
             del adj[u][n]  # remove all edges n-u in graph
         del adj[n]  # now remove node
@@ -857,7 +856,7 @@ class Graph:
         See Also
         --------
         order: identical method
-        __len__: identical method
+        Graph.__len__: identical method
 
         Examples
         --------
@@ -878,7 +877,7 @@ class Graph:
         See Also
         --------
         number_of_nodes: identical method
-        __len__: identical method
+        Graph.__len__: identical method
 
         Examples
         --------
@@ -1046,7 +1045,7 @@ class Graph:
                 u, v = e
                 dd = {}  # doesn't need edge_attr_dict_factory
             else:
-                raise NetworkXError(f"Edge tuple {e} must be a 2-tuple or 3-tuple.")
+                raise nx.NetworkXError(f"Edge tuple {e} must be a 2-tuple or 3-tuple.")
             if u not in self._node:
                 if u is None:
                     raise ValueError("None cannot be a node")
@@ -1146,7 +1145,7 @@ class Graph:
             if u != v:  # self-loop needs only one entry removed
                 del self._adj[v][u]
         except KeyError as err:
-            raise NetworkXError(f"The edge {u}-{v} is not in the graph") from err
+            raise nx.NetworkXError(f"The edge {u}-{v} is not in the graph") from err
         nx._clear_cache(self)
 
     def remove_edges_from(self, ebunch):
@@ -1154,7 +1153,7 @@ class Graph:
 
         Parameters
         ----------
-        ebunch: list or container of edge tuples
+        ebunch : list or container of edge tuples
             Each edge given in the list or container will be removed
             from the graph. The edges can be:
 
@@ -1298,7 +1297,7 @@ class Graph:
         elif nodes is not None:
             self.add_nodes_from(nodes)
         else:
-            raise NetworkXError("update needs nodes or edges input")
+            raise nx.NetworkXError("update needs nodes or edges input")
 
     def has_edge(self, u, v):
         """Returns True if the edge (u, v) is in the graph.
@@ -1382,7 +1381,7 @@ class Graph:
         try:
             return iter(self._adj[n])
         except KeyError as err:
-            raise NetworkXError(f"The node {n} is not in the graph.") from err
+            raise nx.NetworkXError(f"The node {n} is not in the graph.") from err
 
     @cached_property
     def edges(self):
@@ -1450,7 +1449,7 @@ class Graph:
         Parameters
         ----------
         u, v : nodes
-        default:  any Python object (default=None)
+        default : any Python object (default=None)
             Value to return if the edge (u, v) is not found.
 
         Returns
@@ -1540,8 +1539,8 @@ class Graph:
         >>> G = nx.path_graph(4)  # or DiGraph, MultiGraph, MultiDiGraph, etc
         >>> G.degree[0]  # node 0 has degree 1
         1
-        >>> list(G.degree([0, 1, 2]))
-        [(0, 1), (1, 2), (2, 2)]
+        >>> dict(G.degree([0, 1, 2]))
+        {0: 1, 1: 2, 2: 2}
         """
         return DegreeView(self)
 
@@ -1594,7 +1593,7 @@ class Graph:
 
         The copy method by default returns an independent shallow copy
         of the graph and attributes. That is, if an attribute is a
-        container, that container is shared by the original an the copy.
+        container, that container is shared by the original and the copy.
         Use Python's `copy.deepcopy` for new containers.
 
         If `as_view` is True then a view is returned instead of a copy.
@@ -2050,33 +2049,4 @@ class Graph:
         or None, a :exc:`NetworkXError` is raised.  Also, if any object in
         nbunch is not hashable, a :exc:`NetworkXError` is raised.
         """
-        if nbunch is None:  # include all nodes via iterator
-            bunch = iter(self._adj)
-        elif nbunch in self:  # if nbunch is a single node
-            bunch = iter([nbunch])
-        else:  # if nbunch is a sequence of nodes
-
-            def bunch_iter(nlist, adj):
-                try:
-                    for n in nlist:
-                        if n in adj:
-                            yield n
-                except TypeError as err:
-                    exc, message = err, err.args[0]
-                    # capture error for non-sequence/iterator nbunch.
-                    if "iter" in message:
-                        exc = NetworkXError(
-                            "nbunch is not a node or a sequence of nodes."
-                        )
-                    # capture single nodes that are not in the graph.
-                    if "object is not iterable" in message:
-                        exc = NetworkXError(f"Node {nbunch} is not in the graph.")
-                    # capture error for unhashable node.
-                    if "hashable" in message:
-                        exc = NetworkXError(
-                            f"Node {n} in sequence nbunch is not a valid node."
-                        )
-                    raise exc
-
-            bunch = bunch_iter(nbunch, self._adj)
-        return bunch
+        return _nbunch_iter(self._adj, nbunch)

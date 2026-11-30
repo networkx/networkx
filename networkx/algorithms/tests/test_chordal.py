@@ -3,6 +3,47 @@ import pytest
 import networkx as nx
 
 
+@pytest.mark.parametrize("n", range(1, 6))
+def test_chordal_graph_clique_ignores_selfloops(n):
+    """The one and only chordal graph clique of a complete graph K_n is the
+    set of n nodes. Ensure this is the case even when self-loops are present."""
+    G = nx.complete_graph(n)
+    assert list(nx.chordal_graph_cliques(G)) == [frozenset(G)]
+    G.add_edge(0, 0)
+    assert list(nx.chordal_graph_cliques(G)) == [frozenset(G)]
+
+
+@pytest.mark.parametrize(
+    ("G", "expected"),
+    (
+        # Actual trees (so treewidth == 1)
+        (nx.path_graph(5), 1),
+        (nx.balanced_tree(2, 3), 1),
+        (nx.star_graph(6), 1),
+        # Graphs with maximal cliques
+        (nx.cycle_graph(3), 2),
+        (nx.barbell_graph(4, 6), 3),
+        (nx.lollipop_graph(7, 2), 6),
+    ),
+)
+def test_chordal_graph_treewidth(G, expected):
+    assert nx.chordal_graph_treewidth(G) == expected
+
+
+def test_chordal_graph_treewidth_highest_degree_node_not_in_clique():
+    """chordal_graph_cliques often yields the largest clique first. In this
+    example, the highest degree node (the center of the star) is *not*
+    in the largest maximal clique and thus *isn't* yielded first.
+
+    This test case fails if `max(nx.chordal_graph_cliques)` doesn't include
+    `key=len`. See gh-8470."""
+    G = nx.star_graph(10)
+    G.add_edges_from(nx.complete_graph("abcde").edges)
+    G.add_edge(5, "a")  # Connect a "spoke" on the star to the K5
+
+    assert nx.chordal_graph_treewidth(G) == 4  # len(K5) - 1
+
+
 class TestMCS:
     @classmethod
     def setup_class(cls):
@@ -47,9 +88,7 @@ class TestMCS:
         non_chordal_G.add_edges_from([(1, 2), (1, 3), (2, 4), (2, 5), (3, 4), (3, 5)])
         cls.non_chordal_G = non_chordal_G
 
-        self_loop_G = nx.Graph()
-        self_loop_G.add_edges_from([(1, 1)])
-        cls.self_loop_G = self_loop_G
+        cls.self_loop_G = nx.Graph([(1, 1)])
 
     @pytest.mark.parametrize("G", (nx.DiGraph(), nx.MultiGraph(), nx.MultiDiGraph()))
     def test_is_chordal_not_implemented(self, G):
@@ -80,6 +119,9 @@ class TestMCS:
     def test_graph_treewidth(self):
         with pytest.raises(nx.NetworkXError, match="Input graph is not chordal"):
             nx.chordal_graph_treewidth(self.non_chordal_G)
+        G = nx.complete_graph(5, create_using=nx.DiGraph)
+        with pytest.raises(nx.NetworkXNotImplemented, match=".*directed"):
+            nx.chordal_graph_treewidth(G)
 
     def test_chordal_find_cliques(self):
         cliques = {
@@ -90,10 +132,9 @@ class TestMCS:
             frozenset([3, 4, 5, 6]),
         }
         assert set(nx.chordal_graph_cliques(self.chordal_G)) == cliques
+        assert set(nx.chordal_graph_cliques(self.self_loop_G)) == {frozenset([1])}
         with pytest.raises(nx.NetworkXError, match="Input graph is not chordal"):
             set(nx.chordal_graph_cliques(self.non_chordal_G))
-        with pytest.raises(nx.NetworkXError, match="Input graph is not chordal"):
-            set(nx.chordal_graph_cliques(self.self_loop_G))
 
     def test_chordal_find_cliques_path(self):
         G = nx.path_graph(10)

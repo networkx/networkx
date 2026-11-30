@@ -424,7 +424,7 @@ def _bounded_cycle_search(G, path, length_bound):
     path : list
        A cycle prefix.  All cycles generated will begin with this prefix.
 
-    length_bound: int
+    length_bound : int
         A length bound.  All cycles generated will have length at most length_bound.
 
     Yields
@@ -1024,7 +1024,7 @@ def find_cycle(G, source=None, orientation=None):
 
     else:
         assert len(cycle) == 0
-        raise nx.exception.NetworkXNoCycle("No cycle found.")
+        raise nx.NetworkXNoCycle("No cycle found.")
 
     # We now have a list of edges which ends on a cycle.
     # So we need to remove from the beginning edges that are not relevant.
@@ -1049,7 +1049,7 @@ def minimum_cycle_basis(G, weight=None):
     Parameters
     ----------
     G : NetworkX Graph
-    weight: string
+    weight : string
         name of the edge attribute to use for edge weights
 
     Returns

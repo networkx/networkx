@@ -6,6 +6,7 @@ jobs:
   documentation:
     docker:
       - image: cimg/python:3.12
+    resource_class: medium.gen2
 
     steps:
       - checkout
@@ -21,10 +22,6 @@ jobs:
           command: sudo apt install -y ffmpeg
 
       - run:
-          name: Install Graphviz
-          command: sudo apt install -y graphviz libgraphviz-dev
-
-      - run:
           name: Install pysal dependencies
           command: sudo apt install -y libspatialindex-dev
 
@@ -37,17 +34,17 @@ jobs:
           command: |
             python3 -m venv venv
             source venv/bin/activate
-            pip install --upgrade pip
+            pip install --upgrade pip uv
             # Install trusted backends, but not their dependencies.
             # We only need to use the "networkx.backend_info" entry-point.
             # This is the nightly wheel for nx-cugraph.
-            pip install nx-cugraph-cu11 --extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple --no-deps --pre
+            uv pip install nx-cugraph-cu11 --extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple --no-deps --pre
             # Development version of GraphBLAS backend
-            pip install git+https://github.com/python-graphblas/graphblas-algorithms.git@main --no-deps
+            uv pip install git+https://github.com/python-graphblas/graphblas-algorithms.git@main --no-deps
             # Development version of nx-parallel backend
-            pip install git+https://github.com/networkx/nx-parallel.git@main --no-deps
+            uv pip install git+https://github.com/networkx/nx-parallel.git@main --no-deps
             # Development version of nx-neptune backend0
-            pip install git+https://github.com/awslabs/nx-neptune.git@main --no-deps
+            uv pip install git+https://github.com/awslabs/nx-neptune.git@main --no-deps
             pip list
 
       - save_cache:
@@ -59,8 +56,31 @@ jobs:
           name: Install
           command: |
             source venv/bin/activate
-            pip install -e '.[default,test,extra,example,doc]'
-            pip list
+            uv pip install -e '.[default,test,extra,example,doc]'
+            uv pip install -e .
+            uv pip list
+            python -c "import osmnx; print(osmnx.__version__)" > /tmp/osmnx-version
+
+      # plot_osmnx.py queries the Overpass API, which is sometimes unavailable.
+      # osmnx caches responses (keyed by query) in examples/geospatial/cache,
+      # so fetch them before the doc build and cache them across runs.
+      - restore_cache:
+          keys:
+            - osmnx-cache-v1-{{ checksum "examples/geospatial/plot_osmnx.py" }}-{{ checksum "/tmp/osmnx-version" }}
+
+      - run:
+          name: Pre-fetch OpenStreetMap data
+          command: |
+            source venv/bin/activate
+            cd examples/geospatial
+            # If this fails, the job stops here and save_cache is skipped
+            MPLBACKEND=agg python plot_osmnx.py
+            rm -f graph.gpkg graph.graphml
+
+      - save_cache:
+          key: osmnx-cache-v1-{{ checksum "examples/geospatial/plot_osmnx.py" }}-{{ checksum "/tmp/osmnx-version" }}
+          paths:
+            - examples/geospatial/cache
 
       - run:
           name: Build docs
@@ -68,7 +88,8 @@ jobs:
             # NOTE: bad interaction w/ blas multithreading on circleci
             export OMP_NUM_THREADS=1
             source venv/bin/activate
-            make -C doc/ html
+            make -C doc/ SPHINXOPTS="-j 2 -nW --keep-going" html
+          no_output_timeout: 30m
 
       - store_artifacts:
           path: doc/build/html
@@ -76,6 +97,7 @@ jobs:
   image:
     docker:
       - image: cimg/python:3.12
+    resource_class: medium.gen2
 
     steps:
       - checkout
@@ -85,7 +107,7 @@ jobs:
           command: |
             python -m venv venv
             source venv/bin/activate
-            pip install --upgrade pip
+            pip install --upgrade pip uv
             pip install pytest-mpl  # NOTE: specified here to avoid confusing conda
             pip list
 
@@ -93,8 +115,8 @@ jobs:
           name: Install
           command: |
             source venv/bin/activate
-            pip install -e .[default,test]
-            pip list
+            uv pip install -e .[default,test]
+            uv pip list
 
       - run:
           name: Test NetworkX drawing
@@ -108,20 +130,16 @@ jobs:
   coverage:
     docker:
       - image: cimg/python:3.12
+    resource_class: medium.gen2
     steps:
       - checkout
-      - run:
-          name: Before install
-          command: |
-            sudo apt-get update
-            sudo apt-get install graphviz graphviz-dev
       - run:
           name: Install dependencies
           command: |
             python -m venv venv
             source venv/bin/activate
-            pip install --upgrade pip
-            pip install .[default,extra,test]
+            pip install --upgrade pip uv
+            uv pip install .[default,extra,test]
             pip list
       - run:
           name: Run tests

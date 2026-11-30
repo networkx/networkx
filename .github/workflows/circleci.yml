@@ -1,13 +1,17 @@
 name: circleci
 
+permissions: read-all
+
 on: [status]
 jobs:
   image:
     runs-on: ubuntu-latest
     name: Run CircleCI image artifact redirector
+    permissions:
+      statuses: write
     steps:
       - name: GitHub Action step
-        uses: scientific-python/circleci-artifacts-redirector-action@5d358ff96e96429a5c64a969bb4a574555439f4f # v1.3.1
+        uses: scientific-python/circleci-artifacts-redirector-action@d35a82a1e5de3864f4cf9649eb7cedcedcfe8e09 # v1.3.2
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           api-token: ${{ secrets.CIRCLECI_ARTIFACT_REDIRECTOR_TOKEN }}
@@ -17,9 +21,11 @@ jobs:
   documentation:
     runs-on: ubuntu-latest
     name: Run CircleCI documentation artifact redirector
+    permissions:
+      statuses: write
     steps:
       - name: GitHub Action step
-        uses: scientific-python/circleci-artifacts-redirector-action@5d358ff96e96429a5c64a969bb4a574555439f4f # v1.3.1
+        uses: scientific-python/circleci-artifacts-redirector-action@d35a82a1e5de3864f4cf9649eb7cedcedcfe8e09 # v1.3.2
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           api-token: ${{ secrets.CIRCLECI_ARTIFACT_REDIRECTOR_TOKEN }}
@@ -28,10 +34,12 @@ jobs:
 
   coverage:
     runs-on: ubuntu-latest
-    name: Run CircleCI documentation artifact redirector
+    name: Run CircleCI coverage artifact redirector
+    permissions:
+      statuses: write
     steps:
       - name: GitHub Action step
-        uses: scientific-python/circleci-artifacts-redirector-action@5d358ff96e96429a5c64a969bb4a574555439f4f # v1.3.1
+        uses: scientific-python/circleci-artifacts-redirector-action@d35a82a1e5de3864f4cf9649eb7cedcedcfe8e09 # v1.3.2
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           api-token: ${{ secrets.CIRCLECI_ARTIFACT_REDIRECTOR_TOKEN }}

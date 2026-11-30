@@ -14,7 +14,6 @@ For more information, see the `graph6`_ homepage.
 from itertools import islice
 
 import networkx as nx
-from networkx.exception import NetworkXError
 from networkx.utils import not_implemented_for, open_file
 
 __all__ = ["from_graph6_bytes", "read_graph6", "to_graph6_bytes", "write_graph6"]
@@ -119,13 +118,13 @@ def from_graph6_bytes(bytes_in):
         bytes_in = bytes_in[10:]
 
     data = [c - 63 for c in bytes_in]
-    if any(c > 63 for c in data):
+    if any(c < 0 or c > 63 for c in data):
         raise ValueError("each input character must be in range(63, 127)")
 
     n, data = data_to_n(data)
     nd = (n * (n - 1) // 2 + 5) // 6
     if len(data) != nd:
-        raise NetworkXError(
+        raise nx.NetworkXError(
             f"Expected {n * (n - 1) // 2} bits but got {len(data) * 6} in graph6"
         )
 
@@ -147,11 +146,11 @@ def to_graph6_bytes(G, nodes=None, header=True):
     ----------
     G : Graph (undirected)
 
-    nodes: list or iterable
+    nodes : list or iterable
        Nodes are labeled 0...n-1 in the order provided.  If None the ordering
        given by ``G.nodes()`` is used.
 
-    header: bool
+    header : bool
        If True add '>>graph6<<' bytes to head of data.
 
     Raises
@@ -170,7 +169,7 @@ def to_graph6_bytes(G, nodes=None, header=True):
 
     See Also
     --------
-    from_graph6_bytes, read_graph6, write_graph6_bytes
+    from_graph6_bytes, read_graph6, write_graph6
 
     Notes
     -----
@@ -271,11 +270,11 @@ def write_graph6(G, path, nodes=None, header=True):
        File or filename to write.
        Filenames ending in .gz or .bz2 will be compressed.
 
-    nodes: list or iterable
+    nodes : list or iterable
        Nodes are labeled 0...n-1 in the order provided.  If None the ordering
        given by ``G.nodes()`` is used.
 
-    header: bool
+    header : bool
        If True add '>>graph6<<' string to head of data
 
     Raises
@@ -331,11 +330,11 @@ def write_graph6_file(G, f, nodes=None, header=True):
     f : file-like object
        The file to write.
 
-    nodes: list or iterable
+    nodes : list or iterable
        Nodes are labeled 0...n-1 in the order provided.  If None the ordering
        given by ``G.nodes()`` is used.
 
-    header: bool
+    header : bool
        If True add '>>graph6<<' string to head of data
 
     Raises

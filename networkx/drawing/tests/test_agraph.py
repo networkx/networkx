@@ -151,7 +151,6 @@ class TestAGraph:
         path, A = nx.nx_agraph.view_pygraphviz(G, show=False)
         assert G.graph == {}
 
-    @pytest.mark.xfail(reason="known bug in clean_attrs")
     def test_view_pygraphviz_leaves_input_graph_unmodified(self):
         G = nx.complete_graph(2)
         # Add entries to graph dict that to_agraph handles specially
@@ -159,6 +158,12 @@ class TestAGraph:
         G.graph["edge"] = {"fontsize": "14"}
         path, A = nx.nx_agraph.view_pygraphviz(G, show=False)
         assert G.graph == {"node": {"width": "0.80"}, "edge": {"fontsize": "14"}}
+
+    def test_view_pygraphviz_keeps_empty_attr_dicts(self):
+        G = nx.complete_graph(2)
+        G.graph["graph"] = {}
+        path, A = nx.nx_agraph.view_pygraphviz(G, show=False)
+        assert G.graph == {"graph": {}}
 
     def test_graph_with_AGraph_attrs(self):
         G = nx.complete_graph(2)
@@ -235,3 +240,27 @@ class TestAGraph:
         with warnings.catch_warnings(record=True) as record:
             A.layout()
         assert len(record) == 0
+
+    def test_to_agraph_preserves_string_positions(self):
+        # see gh-8203
+        AG = pygraphviz.AGraph(directed=True)
+        AG.add_node("1", label="1", pos="0.0,0.0!")
+        AG.add_node("2", label="2", pos="100.0,0.0!")
+        AG.add_edge("1", "2")
+
+        G = nx.nx_agraph.from_agraph(AG)
+        A = nx.nx_agraph.to_agraph(G)
+
+        assert A.get_node("1").attr["pos"] == "0.0,0.0!"
+        assert A.get_node("2").attr["pos"] == "100.0,0.0!"
+
+    def test_to_agraph_converts_tuple_positions(self):
+        G = nx.DiGraph()
+        G.add_node("1", pos=(0.0, 0.0))
+        G.add_node("2", pos=(100.0, 50.0))
+        G.add_edge("1", "2")
+
+        A = nx.nx_agraph.to_agraph(G)
+
+        assert A.get_node("1").attr["pos"] == "0.0,0.0!"
+        assert A.get_node("2").attr["pos"] == "100.0,50.0!"

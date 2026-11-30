@@ -4,23 +4,19 @@ on:
     # Run this workflow once a day
     - cron: "0 0 * * *"
 
+permissions:
+  contents: read
+
 jobs:
   randomize-test-order:
     if: github.repository == 'networkx/networkx'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - name: Set up Python
-        uses: actions/setup-python@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.13"
-
-      - name: Install packages
-        run: |
-          pip install --upgrade pip
-          pip install .[default,test]
-          pip install pytest-randomly
-          pip list
-
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          environments: test-randomly
       - name: Run tests
-        run: pytest --doctest-modules --durations=10 --pyargs networkx
+        run: pixi run -e test-randomly test-default

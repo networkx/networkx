@@ -56,6 +56,7 @@ Expanders
    chordal_cycle_graph
    paley_graph
    maybe_regular_expander
+   maybe_regular_expander_graph
    is_regular_expander
    random_regular_expander_graph
 
@@ -86,6 +87,7 @@ Small
    diamond_graph
    dodecahedral_graph
    frucht_graph
+   generalized_petersen_graph
    heawood_graph
    hoffman_singleton_graph
    house_graph
@@ -97,6 +99,7 @@ Small
    pappus_graph
    petersen_graph
    sedgewick_maze_graph
+   shrikhande_graph
    tetrahedral_graph
    truncated_cube_graph
    truncated_tetrahedron_graph
@@ -124,11 +127,11 @@ Random Graphs
    extended_barabasi_albert_graph
    powerlaw_cluster_graph
    random_kernel_graph
-   random_lobster
+   random_k_lift
+   random_lobster_graph
    random_shell_graph
    random_powerlaw_tree
    random_powerlaw_tree_sequence
-   random_kernel_graph
 
 
 Duplication Divergence

@@ -20,7 +20,7 @@ def _matches_to_sets(matches):
     return {frozenset(m.items()) for m in matches}
 
 
-data = [
+graph_examples = [
     # node_data, edge_data, [id used in name for the test]
     pytest.param([0, 1, 2, 3], [(0, 0)], id="isolated-nodes-and-selfloops"),
     pytest.param([], nx.star_graph(3).edges, id="3-star"),
@@ -100,6 +100,9 @@ data = [
         set(nx.cycle_graph(4).edges) | set(nx.cycle_graph(range(4, 7)).edges),
         id="katebi-paper-fig2",
     ),
+    pytest.param(
+        [], [(0, 1), (1, 2), (2, 3), (3, 6), (2, 4), (4, 5)], id="len-2-rays-tri-star"
+    ),
     # Example of refining permutations with two different length parts at the same time.
     # Underlying shape is a 4-cycle and 2-path. Multiedges make all nodes degree-3
     # Full simple graph is then obtained by extending each edge as a path thru 1 node.
@@ -149,12 +152,37 @@ data = [
         [(0, 1), (0, 1), (1, 2), (2, 3), (2, 3), (3, 0), (4, 5), (4, 5), (4, 5)],
         id="basic-structure-for-refining-parts-test",
     ),
+    # Example of a symmetry that impacts 2 or more steps away
+    #        3---4
+    #       /|  /|\
+    #      / | 9 | 7
+    #     1  | | | |
+    #      \ | 8 | 6
+    #       \|  \|/
+    #        2---5
+    pytest.param(
+        [],
+        [
+            (1, 2),
+            (1, 3),
+            (2, 3),
+            (3, 4),
+            (4, 5),
+            (4, 7),
+            (4, 9),
+            (5, 8),
+            (8, 9),
+            (5, 6),
+            (6, 7),
+        ],
+        id="test-impact-of-symmetry",
+    ),
 ]
 
 
 @pytest.mark.parametrize("graph_constructor", graph_classes)
 class TestSelfIsomorphism:
-    @pytest.mark.parametrize(["node_data", "edge_data"], data)
+    @pytest.mark.parametrize(["node_data", "edge_data"], graph_examples)
     def test_self_isomorphism(self, graph_constructor, node_data, edge_data):
         """
         For some small, symmetric graphs, make sure that 1) they are isomorphic
@@ -170,63 +198,23 @@ class TestSelfIsomorphism:
         assert ismags.is_isomorphic()
         assert ismags.is_isomorphic(symmetry=True)
         assert ismags.subgraph_is_isomorphic()
-        assert list(ismags.subgraph_isomorphisms_iter(symmetry=True)) == [
-            {n: n for n in graph.nodes}
-        ]
-
-    def test_edgecase_self_isomorphism(self, graph_constructor):
-        """
-        This edgecase is one of the cases in which it is hard to find all
-        symmetry elements.
-        """
-        graph = graph_constructor()
-        nx.add_path(graph, range(5))
-        graph.add_edges_from([(2, 5), (5, 6)])
-
-        ismags = iso.ISMAGS(graph, graph)
-        ismags_answer = list(ismags.find_isomorphisms(symmetry=True))
-        assert ismags_answer == [{n: n for n in graph.nodes}]
-
-        graph = nx.relabel_nodes(graph, {0: 0, 1: 1, 2: 2, 3: 3, 4: 6, 5: 4, 6: 5})
-        ismags = iso.ISMAGS(graph, graph)
-        ismags_answer = list(ismags.find_isomorphisms(symmetry=True))
-        assert ismags_answer == [{n: n for n in graph.nodes}]
-
-    def test_double_star_self_isomorphism(self, graph_constructor):
-        """
-        Another edgecase in which is hard to find all symmetry elements.
-        """
-        graph = graph_constructor()
-        nx.add_path(graph, range(3))
-        nx.add_path(graph, [4, 3, 2])
-        nx.add_path(graph, [6, 5, 2])
-
-        ismags = iso.ISMAGS(graph, graph)
-        ismags_answer = list(ismags.find_isomorphisms(symmetry=True))
-        assert ismags_answer == [{n: n for n in graph.nodes}]
-
-        graph = nx.relabel_nodes(graph, {0: 0, 1: 1, 2: 2, 3: 3, 4: 6, 5: 4, 6: 5})
-        ismags = iso.ISMAGS(graph, graph)
-        ismags_answer = list(ismags.find_isomorphisms(symmetry=True))
+        ismags_answer = list(ismags.subgraph_isomorphisms_iter(symmetry=True))
         assert ismags_answer == [{n: n for n in graph.nodes}]
 
 
 class TestSubgraphIsomorphism:
-    def test_isomorphism(self):
-        g1 = nx.Graph()
-        nx.add_cycle(g1, range(4))
-
-        g2 = nx.Graph()
-        nx.add_cycle(g2, range(4))
+    def test_isomorphism_4_sun(self):
+        g1 = nx.cycle_graph(4)
+        g2 = nx.cycle_graph(4)
         g2.add_edges_from(list(zip(g2, range(4, 8))))
         ismags = iso.ISMAGS(g2, g1)
         assert list(ismags.subgraph_isomorphisms_iter(symmetry=True)) == [
             {n: n for n in g1.nodes}
         ]
+        assert sum(1 for _ in ismags.subgraph_isomorphisms_iter(symmetry=False)) == 8
 
-    def test_isomorphism2(self):
-        g1 = nx.Graph()
-        nx.add_path(g1, range(3))
+    def test_isomorphism_path_in_tristar(self):
+        g1 = nx.path_graph(3)
 
         g2 = g1.copy()
         g2.add_edge(1, 3)
@@ -251,8 +239,7 @@ class TestSubgraphIsomorphism:
         )
 
     def test_labeled_nodes(self):
-        g1 = nx.Graph()
-        nx.add_cycle(g1, range(3))
+        g1 = nx.cycle_graph(3)
         g1.nodes[1]["attr"] = True
 
         g2 = g1.copy()
@@ -285,6 +272,61 @@ class TestSubgraphIsomorphism:
         assert _matches_to_sets(matches) == _matches_to_sets(
             expected_symmetric + expected_asymmetric
         )
+
+    def test_edgeless_subgraph_with_edge_match(self):
+        # gh-8738: A subgraph should give the same for edge_match=None (all edges
+        # equal) or a callable that accepts all edges.
+        graph = nx.Graph([(0, 1)])
+        subgraph = nx.Graph()
+        subgraph.add_node(0)
+
+        expected = _matches_to_sets([{0: 0}, {1: 0}])
+        none_matches = iso.ISMAGS(graph, subgraph, edge_match=None)
+        assert _matches_to_sets(none_matches.subgraph_isomorphisms_iter()) == expected
+
+        all_matches = iso.ISMAGS(graph, subgraph, edge_match=lambda e1, e2: True)
+        assert _matches_to_sets(all_matches.subgraph_isomorphisms_iter()) == expected
+
+    def test_subgraph_with_graph_only_node_color(self):
+        # gh-8738: a node color present in the graph but not in the subgraph
+        # must not prevent otherwise valid isomorphisms from being found.
+        nm = iso.categorical_node_match("color", None)
+        graph = nx.Graph([(0, 1)])
+        graph.nodes[0]["color"] = "a"
+        graph.nodes[1]["color"] = "b"
+        subgraph = nx.Graph()
+        subgraph.add_node(0, color="a")
+
+        expected = [{0: 0}]
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nm)
+        assert list(ismags.subgraph_isomorphisms_iter()) == expected
+
+        # A color that only the subgraph has should still yield no matches.
+        subgraph.nodes[0]["color"] = "z"
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nm)
+        assert list(ismags.subgraph_isomorphisms_iter()) == []
+
+    def test_subgraph_color_with_only_node(self):
+        # see gh-8738: node_match default of None should not lead to result == []
+        graph = nx.Graph([(0, 1)])
+        graph.nodes[1]["attr1"] = 0
+        subgraph = nx.Graph()
+        subgraph.add_node(5, attr1=0)
+
+        nodematch = nx.isomorphism.categorical_node_match(["attr1"], [None])
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        result = list(ismags.subgraph_isomorphisms_iter())
+        assert result == [{1: 5}]
+
+        nodematch = nx.isomorphism.categorical_node_match(["attr1"], [0])
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        result = list(ismags.subgraph_isomorphisms_iter())
+        assert result == [{0: 5}, {1: 5}]
+
+        nodematch = nx.isomorphism.categorical_node_match(["attr1"], ["blue"])
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        result = list(ismags.subgraph_isomorphisms_iter())
+        assert result == [{1: 5}]
 
     def test_exceptions_for_bad_match_functions(self):
         def non_transitive_match(attrs1, attrs2):
@@ -330,7 +372,6 @@ def test_noncomparable_nodes():
     G = nx.path_graph([node1, node2, node3])
     gm = iso.ISMAGS(G, G)
     assert gm.is_isomorphic()
-    # Just testing some cases
     assert gm.subgraph_is_isomorphic()
 
     # DiGraph
@@ -339,7 +380,6 @@ def test_noncomparable_nodes():
     dgm = iso.ISMAGS(G, H)
     assert dgm.is_isomorphic()
     assert dgm.is_isomorphic(symmetry=True)
-    # Just testing some cases
     assert dgm.subgraph_is_isomorphic()
 
 
@@ -362,7 +402,7 @@ class TestWikipediaExample:
     # example in wikipedia is g1a and g2b
     # 1 have letter nodes, 2 have number nodes
     # b have some edges reversed vs a (undirected still isomorphic)
-    # reversed edges marked with blank comment `#`
+    # reversed edges marked with comment `#`
     # isomorphism = {'a': 1, 'g': 2, 'b': 3, 'c': 6, 'h': 4, 'i': 5, 'j': 7, 'd': 8}
 
     # Nodes 'a', 'b', 'c' and 'd' form a column.
@@ -439,6 +479,15 @@ class TestWikipediaExample:
         assert iso.ISMAGS(g1a, g2a).is_isomorphic()
         assert iso.ISMAGS(g1a, g2b).is_isomorphic()
 
+        G = nx.path_graph(5, create_using=graph_constructor)
+        assert iso.ISMAGS(g1a, G).subgraph_is_isomorphic()
+        G.add_edge(4, 5)
+        assert not iso.ISMAGS(g1a, G).subgraph_is_isomorphic()
+
+        # now test the same graphs, but one multigraph and other graph
+        assert iso.ISMAGS(g1a, nx.path_graph(5)).subgraph_is_isomorphic()
+        assert not iso.ISMAGS(g1a, nx.path_graph(6)).subgraph_is_isomorphic()
+
     @pytest.mark.parametrize("graph_constructor", [nx.DiGraph, nx.MultiDiGraph])
     def test_digraph(self, graph_constructor):
         g1a = graph_constructor(self.g1a_edges)
@@ -452,8 +501,56 @@ class TestWikipediaExample:
         assert not iso.ISMAGS(g1a, g2a).is_isomorphic()
         assert not iso.ISMAGS(g1b, g2b).is_isomorphic()
 
+        P2 = nx.path_graph(2, create_using=graph_constructor)
+        assert iso.ISMAGS(g1a, P2).subgraph_is_isomorphic()
+        P3 = nx.path_graph(3, create_using=graph_constructor)
+        assert not iso.ISMAGS(g1a, P3).subgraph_is_isomorphic()
+
 
 class TestLargestCommonSubgraph:
+    def test_largest_subgraph_null_graph_cases(self):
+        graph = nx.path_graph(5)
+        ismags = iso.ISMAGS(nx.Graph(), graph)
+        assert list(ismags.largest_common_subgraph()) == []
+        ismags = iso.ISMAGS(graph, nx.Graph())
+        assert list(ismags.largest_common_subgraph()) == [{}]
+
+    def test_largest_subgraph_empty_graphs(self):
+        graph = nx.empty_graph(1)
+        subgraph = nx.empty_graph(1)
+        subgraph.nodes[0]["color"] = "red"
+
+        ismags = iso.ISMAGS(graph, subgraph)
+        assert list(ismags.largest_common_subgraph()) == [{0: 0}]
+
+        nodematch = nx.isomorphism.categorical_node_match("color", None)
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        assert list(ismags.largest_common_subgraph()) == []
+        assert ismags.N_node_colors == 0
+
+    def test_largest_subgraph_color_mismatches(self):
+        # see gh-8885
+        graph = nx.path_graph(5)
+        subgraph = nx.path_graph(5)
+
+        # check that normal case works as expected
+        ismags = iso.ISMAGS(graph, subgraph)
+        assert list(ismags.largest_common_subgraph()) == [{i: i for i in subgraph}]
+
+        # check case when no subgraph nodes have candidate color match
+        for n in subgraph:
+            subgraph.nodes[n]["color"] = "blue"
+        nodematch = nx.isomorphism.categorical_node_match("color", None)
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        assert list(ismags.largest_common_subgraph()) == []
+        assert ismags.N_node_colors == 0
+
+        # check case when no subgraph nodes have candidates due to selfloops
+        for n in graph:
+            graph.add_edge(n, n)
+        ismags = iso.ISMAGS(graph, subgraph)
+        assert list(ismags.largest_common_subgraph(symmetry=False)) == []
+
     def test_mcis(self):
         # Example graphs from DOI: 10.1002/spe.588
         graph1 = nx.Graph()
@@ -551,12 +648,80 @@ class TestLargestCommonSubgraph:
         assert expected == found_mcis1
         assert expected == found_mcis2
 
+    def test_extra_colors(self):
+        graph = nx.Graph([(0, 1)])
+        graph.nodes[1]["attr1"] = 0
+        graph.add_node(2, attr1=1)
+        subgraph = nx.Graph()
+        subgraph.add_node(2, attr1=2)
+        subgraph.add_node(5, attr1=0)
+
+        nodematch = nx.isomorphism.categorical_node_match(["attr1"], [None])
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        result = list(ismags.largest_common_subgraph(symmetry=True))
+        assert result == [{1: 5}]
+        result = list(ismags.largest_common_subgraph(symmetry=False))
+        assert result == [{1: 5}]
+
+        assert ismags.N_node_colors == 1
+        assert ismags.N_edge_colors == 1
+        assert len(ismags._sgn_partition) == 2
+        assert ismags._sgn_partition == [{5}, {2}]
+        # _gn_partition padded (empty set aligns with subgraph extra color)
+        assert len(ismags._gn_partition) == 4
+        assert ismags._gn_partition == [{1}, set(), {0}, {2}]
+
+        # switch graph order
+        graph, subgraph = subgraph, graph
+        ismags = iso.ISMAGS(graph, subgraph, node_match=nodematch)
+        assert ismags._sgn_partition == [{1}, {0}, {2}]
+        assert ismags._gn_partition == [{5}, set(), set(), {2}]
+
 
 def is_isomorphic(G, SG, edge_match=None, node_match=None):
     return iso.ISMAGS(G, SG, node_match, edge_match).is_isomorphic()
 
 
 class TestDiGraphISO:
+    @pytest.mark.parametrize("symmetry", [True, False])
+    @pytest.mark.parametrize("graph_class", [nx.DiGraph, nx.MultiDiGraph])
+    def test_incoming_edge_subgraph_constraints(self, graph_class, symmetry):
+        graph = graph_class([(1, 3), (2, 3), (3, 1), (3, 2)])
+        subgraph = graph_class([(0, 1), (1, 2), (2, 0)])
+
+        # A bidirectional star cannot contain a directed triangle.
+        matcher = iso.ISMAGS(graph, subgraph)
+        assert not matcher.subgraph_is_isomorphic(symmetry=symmetry)
+        assert list(matcher.subgraph_isomorphisms_iter(symmetry=symmetry)) == []
+
+    @pytest.mark.parametrize("symmetry", [True, False])
+    def test_incoming_edge_monomorphism_multiplicity(self, symmetry):
+        graph = nx.MultiDiGraph([(0, 2), (1, 0), (1, 0)])
+        subgraph = nx.MultiDiGraph()
+        # Visit the sink first so constraints must propagate to its predecessor.
+        subgraph.add_nodes_from([0, 1])
+        subgraph.add_edges_from([(1, 0), (1, 0)])
+
+        matcher = iso.ISMAGS(graph, subgraph)
+        assert list(matcher.monomorphisms_iter(symmetry=symmetry)) == [{0: 0, 1: 1}]
+
+    @pytest.mark.parametrize("symmetry", [True, False])
+    def test_incoming_edge_monomorphism_color(self, symmetry):
+        graph = nx.DiGraph()
+        graph.add_edge(0, 2, color="blue")
+        graph.add_edges_from([(0, 1), (1, 2)], color="red")
+        subgraph = nx.DiGraph()
+        subgraph.add_nodes_from([0, 1])
+        subgraph.add_edge(1, 0, color="red")
+
+        matcher = iso.ISMAGS(
+            graph, subgraph, edge_match=iso.categorical_edge_match("color", None)
+        )
+        mappings = matcher.monomorphisms_iter(symmetry=symmetry)
+        assert _matches_to_sets(mappings) == _matches_to_sets(
+            [{1: 0, 0: 1}, {2: 0, 1: 1}]
+        )
+
     def test_wikipedia_graph(self):
         edges1 = [
             (1, 5),
@@ -577,25 +742,25 @@ class TestDiGraphISO:
         G1 = nx.DiGraph(edges1)
         G2 = nx.relabel_nodes(G1, mapped)
 
-        result = next(nx.isomorphism.ISMAGS(G1, G2).find_isomorphisms())
+        result = next(nx.isomorphism.ISMAGS(G1, G2).subgraph_isomorphisms_iter())
         assert result == mapped
 
         # Change the direction of an edge
         G1.remove_edge(1, 5)
         G1.add_edge(5, 1)
-        result = list(nx.isomorphism.ISMAGS(G1, G2).find_isomorphisms())
+        result = list(nx.isomorphism.ISMAGS(G1, G2).subgraph_isomorphisms_iter())
         assert result == []
 
     def test_non_isomorphic_same_degree_sequence(self):
         r"""
                 G1                           G2
-        x--------------x              x--------------x
-        | \            |              | \            |
-        |  x-------x   |              |  x-------x   |
-        |  |       |   |              |  |       |   |
-        |  x-------x   |              |  x-------x   |
-        | /            |              |            \ |
-        x--------------x              x--------------x
+        1-------------2              1-------------2
+        | \           |              | \           |
+        |  5-------6  |              |  5-------6  |
+        |  |       |  |              |  |       |  |
+        |  8-------7  |              |  8-------7  |
+        | /           |              |           \ |
+        4-------------3              4-------------3
         """
         edges1 = [
             (1, 5),
@@ -603,23 +768,23 @@ class TestDiGraphISO:
             (4, 1),
             (3, 2),
             (3, 4),
-            (4, 8),
             (5, 8),
             (6, 5),
             (6, 7),
             (7, 8),
+            (4, 8),
         ]
         edges2 = [
             (1, 5),
             (1, 2),
             (4, 1),
             (3, 2),
-            (4, 3),
+            (3, 4),
             (5, 8),
             (6, 5),
             (6, 7),
-            (3, 7),
             (8, 7),
+            (3, 7),
         ]
 
         G1 = nx.DiGraph(edges1)
