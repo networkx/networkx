@@ -29,7 +29,8 @@ import os
 import typing
 import warnings
 from functools import partial
-from importlib.metadata import entry_points, EntryPoints
+from importlib.metadata import EntryPoints, entry_points
+
 import networkx as nx
 
 from .configs import BackendPriorities, Config, NetworkXConfig
@@ -96,7 +97,9 @@ def _get_backends(group, *, load_and_call=False):
 
 
 # Load entry points only once for both backend and docs, gh-9062
-_entry_points = EntryPoints(ep for ep in entry_points() if ep.group.startswith("networkx."))
+_entry_points = EntryPoints(
+    ep for ep in entry_points() if ep.group.startswith("networkx.")
+)
 
 # Note: "networkx" is in `backend_info` but ignored in `backends` and `config.backends`.
 # It is valid to use "networkx" as a backend argument and in `config.backend_priority`.
