@@ -504,3 +504,18 @@ def test_directed_node_connectivity_both_orders_strongly_connected():
     for flow_func in flow_funcs:
         errmsg = f"Assertion failed in function: {flow_func.__name__}"
         assert nx.node_connectivity(G, flow_func=flow_func) == 1, errmsg
+
+
+def test_multigraph_edge_connectivity():
+    G = nx.MultiGraph([(0, 1), (0, 1), (1, 2), (1, 2), (0, 0), (0, 0)])
+    for flow_func in flow_funcs:
+        errmsg = f"Assertion failed in function: {flow_func.__name__}"
+        assert nx.edge_connectivity(G, flow_func=flow_func) == 2, errmsg
+        assert nx.edge_connectivity(G, 0, 2, flow_func=flow_func) == 2, errmsg
+
+    DG = nx.MultiDiGraph([(0, 1), (0, 1), (1, 2), (1, 2), (2, 0), (2, 0)])
+    for flow_func in flow_funcs:
+        errmsg = f"Assertion failed in function: {flow_func.__name__}"
+        assert nx.edge_connectivity(DG, flow_func=flow_func) == 2, errmsg
+        assert nx.edge_connectivity(DG, 0, 2, flow_func=flow_func) == 2, errmsg
+        assert nx.edge_connectivity(DG, 2, 0, flow_func=flow_func) == 2, errmsg
