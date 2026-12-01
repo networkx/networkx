@@ -35,15 +35,15 @@ def _apply_prediction(G, func, ebunch=None):
 
     """
     if ebunch is None:
-        ebunch = nx.non_edges(G)
-    else:
-        ebunch = list(ebunch)
-        for u, v in ebunch:
-            if u not in G:
-                raise nx.NodeNotFound(f"Node {u} not in G.")
-            if v not in G:
-                raise nx.NodeNotFound(f"Node {v} not in G.")
-    return ((u, v, func(u, v)) for u, v in ebunch)
+        for u, v in nx.non_edges(G):
+            yield u, v, func(u, v)
+        return
+    for u, v in ebunch:
+        if u not in G:
+            raise nx.NodeNotFound(f"Node {u} not in G.")
+        if v not in G:
+            raise nx.NodeNotFound(f"Node {v} not in G.")
+        yield u, v, func(u, v)
 
 
 @not_implemented_for("directed")

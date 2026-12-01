@@ -28,6 +28,16 @@ def test_prediction_functions_accept_an_iterator():
         assert list(func(G, iter(pairs))) == list(func(G, pairs))
 
 
+def test_prediction_functions_consume_ebunch_lazily():
+    def pairs():
+        yield (0, 1)
+        raise AssertionError("ebunch was consumed past the first pair")
+
+    G = nx.complete_graph(5)
+    u, v, _ = next(nx.jaccard_coefficient(G, pairs()))
+    assert (u, v) == (0, 1)
+
+
 class TestResourceAllocationIndex:
     @classmethod
     def setup_class(cls):
@@ -56,7 +66,7 @@ class TestResourceAllocationIndex:
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -97,7 +107,7 @@ class TestJaccardCoefficient:
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -143,7 +153,7 @@ class TestAdamicAdarIndex:
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -191,13 +201,13 @@ class TestCommonNeighborCentrality:
         G = nx.Graph()
         G.add_edges_from([(1, 3), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 1)])
+            list(self.func(G, [(0, 1)]))
 
     def test_node_v_not_found(self):
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -248,7 +258,7 @@ class TestPreferentialAttachment:
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_zero_degrees(self):
         G = nx.Graph()
@@ -309,7 +319,7 @@ class TestCNSoundarajanHopcroft:
         G.nodes[2]["community"] = 0
         G.nodes[3]["community"] = 0
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -424,7 +434,7 @@ class TestRAIndexSoundarajanHopcroft:
         G.nodes[2]["community"] = 0
         G.nodes[3]["community"] = 0
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
@@ -545,7 +555,7 @@ class TestWithinInterCluster:
         G.nodes[2]["community"] = 0
         G.nodes[3]["community"] = 0
         with pytest.raises(nx.NodeNotFound):
-            self.func(G, [(0, 4)])
+            list(self.func(G, [(0, 4)]))
 
     def test_no_common_neighbor(self):
         G = nx.Graph()
