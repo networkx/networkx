@@ -63,7 +63,7 @@ from collections import Counter, defaultdict
 
 import networkx as nx
 
-__all__ = ["dedensify", "snap_aggregation", "k_snap_aggregation"]
+__all__ = ["dedensify", "snap_aggregation"]
 
 
 @nx._dispatchable(mutates_input={"not copy": 3}, returns_graph=True)
@@ -402,165 +402,6 @@ def _snap_split(groups, neighbor_info, group_lookup, group_id):
     return groups
 
 
-@nx._dispatchable(
-    node_attrs="[node_attributes]", edge_attrs="[edge_attributes]", returns_graph=True
-)
-def snap_aggregation(
-    G,
-    node_attributes,
-    edge_attributes=(),
-    prefix="Supernode-",
-    supernode_attribute="group",
-    superedge_attribute="types",
-):
-    """Creates a summary graph based on attributes and connectivity.
-
-    This function uses the Summarization by Grouping Nodes on Attributes
-    and Pairwise edges (SNAP) algorithm for summarizing a given
-    graph by grouping nodes by node attributes and their edge attributes
-    into supernodes in a summary graph.  This name SNAP should not be
-    confused with the Stanford Network Analysis Project (SNAP).
-
-    Here is a high-level view of how this algorithm works:
-
-    1) Group nodes by node attribute values.
-
-    2) Iteratively split groups until all nodes in each group have edges
-    to nodes in the same groups. That is, until all the groups are homogeneous
-    in their member nodes' edges to other groups.  For example,
-    if all the nodes in group A only have edge to nodes in group B, then the
-    group is homogeneous and does not need to be split. If all nodes in group B
-    have edges with nodes in groups {A, C}, but some also have edges with other
-    nodes in B, then group B is not homogeneous and needs to be split into
-    groups have edges with {A, C} and a group of nodes having
-    edges with {A, B, C}.  This way, viewers of the summary graph can
-    assume that all nodes in the group have the exact same node attributes and
-    the exact same edges.
-
-    3) Build the output summary graph, where the groups are represented by
-    super-nodes. Edges represent the edges shared between all the nodes in each
-    respective groups.
-
-    A SNAP summary graph can be used to visualize graphs that are too large to display
-    or visually analyze, or to efficiently identify sets of similar nodes with similar connectivity
-    patterns to other sets of similar nodes based on specified node and/or edge attributes in a graph.
-
-    Parameters
-    ----------
-    G : graph
-        Networkx Graph to be summarized
-    node_attributes : iterable, required
-        An iterable of the node attributes used to group nodes in the summarization process. Nodes
-        with the same values for these attributes will be grouped together in the summary graph.
-    edge_attributes : iterable, optional
-        An iterable of the edge attributes considered in the summarization process.  If provided, unique
-        combinations of the attribute values found in the graph are used to
-        determine the edge types in the graph.  If not provided, all edges
-        are considered to be of the same type.
-    prefix : str
-        The prefix used to denote supernodes in the summary graph. Defaults to 'Supernode-'.
-    supernode_attribute : str
-        The node attribute for recording the supernode groupings of nodes. Defaults to 'group'.
-    superedge_attribute : str
-        The edge attribute for recording the edge types of multiple edges. Defaults to 'types'.
-
-    Returns
-    -------
-    networkx.Graph: summary graph
-
-    Examples
-    --------
-    SNAP aggregation takes a graph and summarizes it in the context of user-provided
-    node and edge attributes such that a viewer can more easily extract and
-    analyze the information represented by the graph
-
-    >>> nodes = {
-    ...     "A": dict(color="Red"),
-    ...     "B": dict(color="Red"),
-    ...     "C": dict(color="Red"),
-    ...     "D": dict(color="Red"),
-    ...     "E": dict(color="Blue"),
-    ...     "F": dict(color="Blue"),
-    ... }
-    >>> edges = [
-    ...     ("A", "E", "Strong"),
-    ...     ("B", "F", "Strong"),
-    ...     ("C", "E", "Weak"),
-    ...     ("D", "F", "Weak"),
-    ... ]
-    >>> G = nx.Graph()
-    >>> for node in nodes:
-    ...     attributes = nodes[node]
-    ...     G.add_node(node, **attributes)
-    >>> for source, target, type in edges:
-    ...     G.add_edge(source, target, type=type)
-    >>> node_attributes = ("color",)
-    >>> edge_attributes = ("type",)
-    >>> summary_graph = nx.snap_aggregation(
-    ...     G, node_attributes=node_attributes, edge_attributes=edge_attributes
-    ... )
-
-    Notes
-    -----
-    The summary graph produced is called a maximum Attribute-edge
-    compatible (AR-compatible) grouping.  According to [1]_, an
-    AR-compatible grouping means that all nodes in each group have the same
-    exact node attribute values and the same exact edges and
-    edge types to one or more nodes in the same groups.  The maximal
-    AR-compatible grouping is the grouping with the minimal cardinality.
-
-    The AR-compatible grouping is the most detailed grouping provided by
-    any of the SNAP algorithms.
-
-    References
-    ----------
-    .. [1] Y. Tian, R. A. Hankins, and J. M. Patel. Efficient aggregation
-       for graph summarization. In Proc. 2008 ACM-SIGMOD Int. Conf.
-       Management of Data (SIGMOD’08), pages 567–580, Vancouver, Canada,
-       June 2008.
-    """
-    edge_types = {
-        edge: tuple(attrs.get(attr) for attr in edge_attributes)
-        for edge, attrs in G.edges.items()
-    }
-    if not G.is_directed():
-        if G.is_multigraph():
-            # list is needed to avoid mutating while iterating
-            edges = [((v, u, k), etype) for (u, v, k), etype in edge_types.items()]
-        else:
-            # list is needed to avoid mutating while iterating
-            edges = [((v, u), etype) for (u, v), etype in edge_types.items()]
-        edge_types.update(edges)
-
-    group_lookup = {
-        node: tuple(attrs[attr] for attr in node_attributes)
-        for node, attrs in G.nodes.items()
-    }
-    groups = defaultdict(set)
-    for node, node_type in group_lookup.items():
-        groups[node_type].add(node)
-
-    eligible_group_id, nbr_info = _snap_eligible_group(
-        G, groups, group_lookup, edge_types
-    )
-    while eligible_group_id:
-        groups = _snap_split(groups, nbr_info, group_lookup, eligible_group_id)
-        eligible_group_id, nbr_info = _snap_eligible_group(
-            G, groups, group_lookup, edge_types
-        )
-    return _snap_build_graph(
-        G,
-        groups,
-        node_attributes,
-        edge_attributes,
-        nbr_info,
-        edge_types,
-        prefix,
-        supernode_attribute,
-        superedge_attribute,
-    )
-
-
 def _k_snap_neighbor_info(G, groups, group_lookup, edge_types):
     """
     Calculates the neighbor-groups participation counts of every node
@@ -642,9 +483,12 @@ def _k_snap_majority_info(G, groups, nbr_info):
 
     Used in the k-SNAP algorithm in place of the exact neighbor information of
     the SNAP algorithm, as the nodes of a group do not necessarily have the
-    same edges.  An edge type is kept for a pair of groups if more than half of
-    the nodes of a group have an edge of that type to the other group.  In an
-    undirected graph, this is true for either of the two groups.
+    same edges.  In a directed graph, an edge type is kept from one group to
+    another if more than half of the nodes of the first group have an edge of
+    that type to the other group.  In an undirected graph, an edge type is kept
+    between two groups if its participation ratio is greater than 50%: more
+    than half of the nodes in the two groups together have an edge of that type
+    to the other group.
 
     Parameters
     ----------
@@ -662,83 +506,177 @@ def _k_snap_majority_info(G, groups, nbr_info):
         A data structure in the form of `nbr_info`, where all of the nodes of a
         group share the edge types of the majority of the group
     """
-    majority = {}
+    participants = {}
     for group_id, group in groups.items():
-        group_size = len(group)
-        majority[group_id] = {}
+        participants[group_id] = {}
         for other_group_id in groups:
             edge_counts = Counter()
             for node in group:
                 edge_counts.update(nbr_info[node][other_group_id].keys())
+            participants[group_id][other_group_id] = edge_counts
+
+    majority = {}
+    for group_id, group in groups.items():
+        majority[group_id] = {}
+        for other_group_id in groups:
+            edge_counts = participants[group_id][other_group_id]
+            size = len(group)
+            if not G.is_directed() and group_id != other_group_id:
+                edge_counts = edge_counts + participants[other_group_id][group_id]
+                size += len(groups[other_group_id])
             majority[group_id][other_group_id] = [
                 edge_type
                 for edge_type, count in edge_counts.items()
-                if 2 * count > group_size
+                if 2 * count > size
             ]
-
-    if not G.is_directed():
-        for group_id in groups:
-            for other_group_id, group_edge_types in majority[group_id].items():
-                for edge_type in list(group_edge_types):
-                    if edge_type not in majority[other_group_id][group_id]:
-                        majority[other_group_id][group_id].append(edge_type)
 
     return {
         node: majority[group_id] for group_id in groups for node in groups[group_id]
     }
 
 
+def _k_snap_aggregation(
+    G,
+    k,
+    groups,
+    group_lookup,
+    edge_types,
+    node_attributes,
+    edge_attributes,
+    prefix,
+    supernode_attribute,
+    superedge_attribute,
+):
+    """
+    Builds the k-SNAP summary graph, starting from the A-compatible grouping
+
+    Used in `snap_aggregation` when `k` is given.  The groups are split, each
+    time on the split that most improves their homogeneity, until there are `k`
+    groups or all of the groups are homogeneous.
+
+    Parameters
+    ----------
+    G : graph
+        the original graph to be summarized
+    k : int
+        The maximum number of supernodes in the summary graph
+    groups : dict
+        A dictionary of unique group IDs and their corresponding node groups,
+        grouped only on the node attributes.  This is updated in place.
+    group_lookup : dict
+        dictionary of nodes and their current corresponding group ID.  This is
+        updated in place.
+    edge_types : dict
+        dictionary of edges in the graph and their corresponding attributes recognized
+        in the summarization
+    node_attributes, edge_attributes, prefix, supernode_attribute, superedge_attribute
+        As in `snap_aggregation`
+
+    Returns
+    -------
+    summary graph: Networkx graph
+    """
+    if k < len(groups):
+        raise nx.NetworkXError(
+            f"k must be at least the number of node attribute groups, {len(groups)}"
+        )
+
+    nbr_info = _k_snap_neighbor_info(G, groups, group_lookup, edge_types)
+    while len(groups) < k:
+        split = _k_snap_best_split(groups, nbr_info)
+        if split is None:
+            break
+        group_id, new_group = split
+        new_group_id = len(groups)
+        groups[new_group_id] = new_group
+        groups[group_id] -= new_group
+        for node in new_group:
+            group_lookup[node] = new_group_id
+        nbr_info = _k_snap_neighbor_info(G, groups, group_lookup, edge_types)
+
+    return _snap_build_graph(
+        G,
+        groups,
+        node_attributes,
+        edge_attributes,
+        _k_snap_majority_info(G, groups, nbr_info),
+        edge_types,
+        prefix,
+        supernode_attribute,
+        superedge_attribute,
+    )
+
+
 @nx._dispatchable(
     node_attrs="[node_attributes]", edge_attrs="[edge_attributes]", returns_graph=True
 )
-def k_snap_aggregation(
+def snap_aggregation(
     G,
-    k,
     node_attributes,
     edge_attributes=(),
     prefix="Supernode-",
     supernode_attribute="group",
     superedge_attribute="types",
+    k=None,
 ):
-    """Creates a summary graph with at most k supernodes.
+    """Creates a summary graph based on attributes and connectivity.
 
-    This function uses the top-down k-SNAP algorithm for summarizing a given
+    This function uses the Summarization by Grouping Nodes on Attributes
+    and Pairwise edges (SNAP) algorithm for summarizing a given
     graph by grouping nodes by node attributes and their edge attributes
-    into a user-specified number of supernodes in a summary graph.  It is a
-    lossy variant of `snap_aggregation`, which produces as many supernodes as
-    are needed for all of the nodes in each group to have the same edges.  The
-    k-SNAP algorithm trades this exactness for a summary graph of a manageable
-    size.
+    into supernodes in a summary graph.  This name SNAP should not be
+    confused with the Stanford Network Analysis Project (SNAP).
+
+    If `k` is given, the top-down k-SNAP variant of the algorithm is used
+    instead, which is a lossy variant that produces a summary graph with at
+    most `k` supernodes.
 
     Here is a high-level view of how this algorithm works:
 
     1) Group nodes by node attribute values.
 
-    2) Iteratively split the group whose nodes disagree the most on whether
-    they have an edge of a given type to another group, until there are k
-    groups or all of the groups are homogeneous in their member nodes' edges to
-    other groups.  A group is split into the nodes that have the edge type to
-    the other group and the nodes that do not.
+    2) Iteratively split groups until all nodes in each group have edges
+    to nodes in the same groups. That is, until all the groups are homogeneous
+    in their member nodes' edges to other groups.  For example,
+    if all the nodes in group A only have edge to nodes in group B, then the
+    group is homogeneous and does not need to be split. If all nodes in group B
+    have edges with nodes in groups {A, C}, but some also have edges with other
+    nodes in B, then group B is not homogeneous and needs to be split into
+    groups have edges with {A, C} and a group of nodes having
+    edges with {A, B, C}.  This way, viewers of the summary graph can
+    assume that all nodes in the group have the exact same node attributes and
+    the exact same edges.
+
+    If `k` is given, the group whose nodes disagree the most on whether
+    they have an edge of a given type to another group is split instead, until
+    there are `k` groups or all of the groups are homogeneous.  A group is
+    split into the nodes that have the edge type to the other group and the
+    nodes that do not.
 
     3) Build the output summary graph, where the groups are represented by
-    super-nodes. Edges represent the edges shared between most of the nodes in
-    each respective groups.  That is, an edge type is recorded between two
-    supernodes when more than half of the nodes in a group have an edge of that
-    type to nodes in the other group.  In an undirected graph, this needs to be
-    true for either of the two groups.
+    super-nodes. Edges represent the edges shared between all the nodes in each
+    respective groups.
 
+    If `k` is given, the groups are not necessarily homogeneous, so edges
+    represent the edges shared between most of the nodes in each respective
+    groups.  That is, in a directed graph, an edge type is recorded from one
+    supernode to another when more than half of the nodes in the first group
+    have an edge of that type to nodes in the second group.  In an undirected
+    graph, an edge type is recorded between two supernodes when its
+    participation ratio is greater than 50%: more than half of the nodes in the
+    two groups together have an edge of that type to nodes in the other group.
+
+    A SNAP summary graph can be used to visualize graphs that are too large to display
+    or visually analyze, or to efficiently identify sets of similar nodes with similar connectivity
+    patterns to other sets of similar nodes based on specified node and/or edge attributes in a graph.
     A k-SNAP summary graph can be used to visualize graphs that are too large to
-    display or visually analyze, even after a `snap_aggregation`, as the number
+    display or visually analyze even after a SNAP summarization, as the number
     of supernodes can be chosen.
 
     Parameters
     ----------
     G : graph
         Networkx Graph to be summarized
-    k : int
-        The maximum number of supernodes in the summary graph.  This must be
-        at least the number of unique combinations of values of the node
-        attributes in the graph.
     node_attributes : iterable, required
         An iterable of the node attributes used to group nodes in the summarization process. Nodes
         with the same values for these attributes will be grouped together in the summary graph.
@@ -753,6 +691,14 @@ def k_snap_aggregation(
         The node attribute for recording the supernode groupings of nodes. Defaults to 'group'.
     superedge_attribute : str
         The edge attribute for recording the edge types of multiple edges. Defaults to 'types'.
+    k : int or None, optional (default: None)
+        The maximum number of supernodes in the summary graph.  This must be
+        at least the number of unique combinations of values of the node
+        attributes in the graph.  If None, the groups are split until all of
+        them are homogeneous, as many supernodes as that takes.  Otherwise, the
+        summary graph is a lossy k-SNAP summary, and its superedges record the
+        edge types shared by most of the nodes of the supernodes rather than
+        all of them.
 
     Returns
     -------
@@ -766,9 +712,9 @@ def k_snap_aggregation(
 
     Examples
     --------
-    k-SNAP aggregation takes a graph and summarizes it in the context of
-    user-provided node and edge attributes, as SNAP aggregation does, but with
-    control over the size of the summary graph
+    SNAP aggregation takes a graph and summarizes it in the context of user-provided
+    node and edge attributes such that a viewer can more easily extract and
+    analyze the information represented by the graph
 
     >>> nodes = {
     ...     "A": dict(color="Red"),
@@ -792,24 +738,40 @@ def k_snap_aggregation(
     ...     G.add_edge(source, target, type=type)
     >>> node_attributes = ("color",)
     >>> edge_attributes = ("type",)
-    >>> summary_graph = nx.k_snap_aggregation(
-    ...     G, k=2, node_attributes=node_attributes, edge_attributes=edge_attributes
+    >>> summary_graph = nx.snap_aggregation(
+    ...     G, node_attributes=node_attributes, edge_attributes=edge_attributes
+    ... )
+
+    The size of the summary graph can be limited with `k`, at the expense of
+    the summary no longer describing the edges of all of the nodes exactly
+
+    >>> summary_graph = nx.snap_aggregation(
+    ...     G, node_attributes=node_attributes, edge_attributes=edge_attributes, k=2
     ... )
     >>> summary_graph.number_of_nodes()
     2
 
     Notes
     -----
-    The summary graph produced is called a k-SNAP summary.  According to [1]_,
-    the problem of finding the best summary of k groups is NP-complete, so the
-    top-down approach of this function uses a heuristic to choose the group to
+    The summary graph produced is called a maximum Attribute-edge
+    compatible (AR-compatible) grouping.  According to [1]_, an
+    AR-compatible grouping means that all nodes in each group have the same
+    exact node attribute values and the same exact edges and
+    edge types to one or more nodes in the same groups.  The maximal
+    AR-compatible grouping is the grouping with the minimal cardinality.
+
+    The AR-compatible grouping is the most detailed grouping provided by
+    any of the SNAP algorithms.
+
+    With `k`, the summary graph produced is called a k-SNAP summary.  According
+    to [1]_, the problem of finding the best summary of k groups is NP-complete,
+    so the top-down approach used here uses a heuristic to choose the group to
     split.  The first grouping in this approach is the maximal A-compatible
     grouping, in which all nodes in each group have the same exact node
     attribute values.  The groups are then split until the grouping is the
-    maximal AR-compatible grouping produced by `snap_aggregation` or there are
-    k groups, whichever comes first.  This means that if k is greater than the
-    number of supernodes in the `snap_aggregation` of a graph, the result is the
-    same as the `snap_aggregation`.
+    maximal AR-compatible grouping or there are `k` groups, whichever comes
+    first.  This means that if `k` is greater than the number of supernodes in
+    the summary graph without `k`, the result is the same as without `k`.
 
     References
     ----------
@@ -824,10 +786,8 @@ def k_snap_aggregation(
     }
     if not G.is_directed():
         if G.is_multigraph():
-            # list is needed to avoid mutating while iterating
-            edges = [((v, u, key), etype) for (u, v, key), etype in edge_types.items()]
+            edges = [((v, u, k), etype) for (u, v, k), etype in edge_types.items()]
         else:
-            # list is needed to avoid mutating while iterating
             edges = [((v, u), etype) for (u, v), etype in edge_types.items()]
         edge_types.update(edges)
 
@@ -839,32 +799,34 @@ def k_snap_aggregation(
     for node, node_type in group_lookup.items():
         groups[node_type].add(node)
 
-    if k < len(groups):
-        raise nx.NetworkXError(
-            f"k must be at least the number of node attribute groups, {len(groups)}"
+    if k is not None:
+        return _k_snap_aggregation(
+            G,
+            k,
+            groups,
+            group_lookup,
+            edge_types,
+            node_attributes,
+            edge_attributes,
+            prefix,
+            supernode_attribute,
+            superedge_attribute,
         )
 
-    nbr_info = _k_snap_neighbor_info(G, groups, group_lookup, edge_types)
-    while len(groups) < k:
-        split = _k_snap_best_split(groups, nbr_info)
-        if split is None:
-            break
-        group_id, new_group = split
-        # Assign unused integer as the new_group_id
-        # ids are tuples, so will not interact with the original group_ids
-        new_group_id = len(groups)
-        groups[new_group_id] = new_group
-        groups[group_id] -= new_group
-        for node in new_group:
-            group_lookup[node] = new_group_id
-        nbr_info = _k_snap_neighbor_info(G, groups, group_lookup, edge_types)
-
+    eligible_group_id, nbr_info = _snap_eligible_group(
+        G, groups, group_lookup, edge_types
+    )
+    while eligible_group_id:
+        groups = _snap_split(groups, nbr_info, group_lookup, eligible_group_id)
+        eligible_group_id, nbr_info = _snap_eligible_group(
+            G, groups, group_lookup, edge_types
+        )
     return _snap_build_graph(
         G,
         groups,
         node_attributes,
         edge_attributes,
-        _k_snap_majority_info(G, groups, nbr_info),
+        nbr_info,
         edge_types,
         prefix,
         supernode_attribute,

@@ -647,7 +647,7 @@ class TestSNAPDirectedMulti(AbstractSNAP):
 )
 def test_k_snap_summarization_empty(graph_type):
     G = graph_type()
-    summary_graph = nx.k_snap_aggregation(G, k=1, node_attributes=("color",))
+    summary_graph = nx.snap_aggregation(G, node_attributes=("color",), k=1)
     assert nx.is_isomorphic(summary_graph, G)
 
 
@@ -666,8 +666,8 @@ class TestKSNAP:
 
     def k_snap(self, snap_test, k):
         G = snap_test().build_original_graph()
-        return G, nx.k_snap_aggregation(
-            G, k, self.node_attributes, self.edge_attributes
+        return G, nx.snap_aggregation(
+            G, self.node_attributes, self.edge_attributes, k=k
         )
 
     def attribute_group_count(self, G):
@@ -677,7 +677,7 @@ class TestKSNAP:
         G = snap_test().build_original_graph()
         k = self.attribute_group_count(G) - 1
         with pytest.raises(nx.NetworkXError):
-            nx.k_snap_aggregation(G, k, self.node_attributes, self.edge_attributes)
+            nx.snap_aggregation(G, self.node_attributes, self.edge_attributes, k=k)
 
     def test_k_is_number_of_supernodes(self, snap_test):
         """
@@ -704,6 +704,20 @@ class TestKSNAP:
             for group in groups:
                 assert len({G.nodes[node]["color"] for node in group}) == 1
 
+    def test_k_none_is_snap(self, snap_test):
+        """
+        Verifies that k=None is the same as not giving k
+        """
+        G = snap_test().build_original_graph()
+        default = nx.snap_aggregation(G, self.node_attributes, self.edge_attributes)
+        explicit = nx.snap_aggregation(
+            G, self.node_attributes, self.edge_attributes, k=None
+        )
+        assert nx.is_isomorphic(default, explicit)
+        assert {frozenset(a["group"]) for _, a in default.nodes.items()} == {
+            frozenset(a["group"]) for _, a in explicit.nodes.items()
+        }
+
     def test_k_at_least_snap_size_equals_snap(self, snap_test):
         """
         Verifies that k-SNAP stops at the SNAP summary graph for larger k
@@ -721,8 +735,42 @@ class TestKSNAP:
             }
 
 
+@pytest.mark.parametrize("graph_type", [nx.DiGraph, nx.Graph])
 class TestKSNAPMajority:
-    def build_original_graph(self):
+    """
+    In a directed graph, an edge type is kept from one supernode to another if
+    more than half of the nodes of the first supernode have an edge of that type
+    to the other supernode.  In an undirected graph, it is kept between two
+    supernodes if the participation ratio of the pair of groups is greater than
+    50%, that is, if more than half of the nodes of the two groups together have
+    an edge of that type to the other group.
+    """
+
+    # The pairs of groups below are chosen to test different parts of the rules
+    #
+    # Red-Blue:  Strong edges from 3 of the 4 Red nodes to both Blue nodes, but a
+    #            Weak edge from only 1 Red node, so edge types are judged
+    #            separately (undirected ratios: Strong 5/6, Weak 2/6)
+    # Red-Green: Weak edges from all 4 Red nodes to 1 of the 4 Green nodes, so
+    #            the edge type is kept even though less than half of the Green
+    #            nodes have it (undirected ratio 5/8)
+    # Blue-Green: Strong edges from both Blue nodes to the same Green node, so
+    #            all of the Blue nodes have it.  This is kept in a directed
+    #            graph, but in an undirected graph the ratio is exactly 3/6,
+    #            which is not above 50%
+    expected_superedges = {
+        nx.DiGraph: {
+            ("Red", "Blue"): [{"type": "Strong"}],
+            ("Red", "Green"): [{"type": "Weak"}],
+            ("Blue", "Green"): [{"type": "Strong"}],
+        },
+        nx.Graph: {
+            frozenset(("Red", "Blue")): [{"type": "Strong"}],
+            frozenset(("Red", "Green")): [{"type": "Weak"}],
+        },
+    }
+
+    def build_original_graph(self, graph_type):
         nodes = {
             "A": {"color": "Red"},
             "B": {"color": "Red"},
@@ -730,43 +778,86 @@ class TestKSNAPMajority:
             "D": {"color": "Red"},
             "E": {"color": "Blue"},
             "F": {"color": "Blue"},
+            "G": {"color": "Green"},
+            "H": {"color": "Green"},
+            "I": {"color": "Green"},
+            "J": {"color": "Green"},
         }
         edges = [
             ("A", "E", "Strong"),
             ("B", "E", "Strong"),
             ("C", "F", "Strong"),
             ("D", "F", "Weak"),
+            ("A", "G", "Weak"),
+            ("B", "G", "Weak"),
+            ("C", "G", "Weak"),
+            ("D", "G", "Weak"),
+            ("E", "G", "Strong"),
+            ("F", "G", "Strong"),
         ]
-        G = nx.DiGraph()
+        G = graph_type()
         for node in nodes:
             G.add_node(node, **nodes[node])
         for source, target, type in edges:
             G.add_edge(source, target, type=type)
         return G
 
-    def test_majority_superedge(self):
+    def superedges(self, summary_graph):
         """
-        All of the Red nodes have an edge to a Blue node, but only
-        three of the four have a Strong one and one has a Weak one
+        The edge types between the supernodes, by the colors of the supernodes
         """
-        G = self.build_original_graph()
-        summary_graph = nx.k_snap_aggregation(G, 2, ("color",), ("type",))
-        assert len(summary_graph) == 2
-        (edge,) = summary_graph.edges(data=True)
-        assert edge[2]["types"] == [{"type": "Strong"}]
+        directed = summary_graph.is_directed()
+        superedges = {}
+        for source, target, data in summary_graph.edges(data=True):
+            colors = (
+                summary_graph.nodes[source]["color"],
+                summary_graph.nodes[target]["color"],
+            )
+            superedges[colors if directed else frozenset(colors)] = data["types"]
+        return superedges
 
-    def test_split_most_disagreeing_group(self):
+    def test_majority_superedges(self, graph_type):
+        G = self.build_original_graph(graph_type)
+        summary_graph = nx.snap_aggregation(G, ("color",), ("type",), k=3)
+        assert len(summary_graph) == 3
+        assert self.superedges(summary_graph) == self.expected_superedges[graph_type]
+
+    def test_no_superedges(self, graph_type):
+        """
+        A summary graph can have no edges between its supernodes, even if there
+        are edges between the groups of nodes in the original graph.  Here,
+        only the Blue-Green edges are left, which is no superedge for an
+        undirected graph.
+        """
+        G = self.build_original_graph(graph_type)
+        red_edges = [
+            (u, v)
+            for u, v in G.edges()
+            if "Red" in (G.nodes[u]["color"], G.nodes[v]["color"])
+        ]
+        G.remove_edges_from(red_edges)
+        summary_graph = nx.snap_aggregation(G, ("color",), ("type",), k=3)
+        assert len(summary_graph) == 3
+        expected = 1 if graph_type is nx.DiGraph else 0
+        assert summary_graph.number_of_edges() == expected
+
+    def test_split_most_disagreeing_group(self, graph_type):
         """
         The Red nodes disagree on having a Strong edge to a Blue node (3 of 4
         do) and on having a Weak edge (1 of 4 does), so the Red group is split
         into the nodes with the Strong edge and the node without it
         """
-        G = self.build_original_graph()
-        summary_graph = nx.k_snap_aggregation(G, 3, ("color",), ("type",))
+        G = self.build_original_graph(graph_type)
+        summary_graph = nx.snap_aggregation(G, ("color",), ("type",), k=4)
         groups = {frozenset(attrs["group"]) for _, attrs in summary_graph.nodes.items()}
-        assert groups == {frozenset("ABC"), frozenset("D"), frozenset("EF")}
+        assert groups == {
+            frozenset("ABC"),
+            frozenset("D"),
+            frozenset("EF"),
+            frozenset("GHIJ"),
+        }
 
-    def test_k_below_attribute_groups(self):
-        G = self.build_original_graph()
+    def test_k_below_attribute_groups(self, graph_type):
+        G = self.build_original_graph(graph_type)
         with pytest.raises(nx.NetworkXError):
-            nx.k_snap_aggregation(G, 1, ("color",), ("type",))
+            nx.snap_aggregation(G, ("color",), ("type",), k=2)
