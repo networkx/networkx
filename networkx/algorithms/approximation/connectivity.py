@@ -274,8 +274,7 @@ def all_pairs_node_connectivity(G, nbunch=None, cutoff=None):
     """
     if nbunch is None:
         nbunch = G
-    else:
-        nbunch = set(nbunch)
+    all_pairs = {n: {} for n in nbunch}
 
     directed = G.is_directed()
     if directed:
@@ -283,9 +282,7 @@ def all_pairs_node_connectivity(G, nbunch=None, cutoff=None):
     else:
         iter_func = itertools.combinations
 
-    all_pairs = {n: {} for n in nbunch}
-
-    for u, v in iter_func(nbunch, 2):
+    for u, v in iter_func(all_pairs, 2):
         k = local_node_connectivity(G, u, v, cutoff=cutoff)
         all_pairs[u][v] = k
         if not directed:
