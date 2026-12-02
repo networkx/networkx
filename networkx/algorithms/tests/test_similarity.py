@@ -898,7 +898,9 @@ class TestSimilarity:
                 for path_index, path in enumerate(paths):
                     assert len(path) == path_length + 1
                     for node in path:
-                        index_map.setdefault(node, set()).add(path_index)
+                        if node not in index_map:
+                            index_map[node] = set()
+                        index_map[node].add(path_index)
                     yield path
 
             monkeypatch.setattr(nx.similarity, "generate_random_paths", generate_paths)
