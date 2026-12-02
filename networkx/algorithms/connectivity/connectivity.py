@@ -511,8 +511,7 @@ def all_pairs_node_connectivity(G, nbunch=None, flow_func=None):
     """
     if nbunch is None:
         nbunch = G
-    else:
-        nbunch = set(nbunch)
+    all_pairs = {n: {} for n in nbunch}
 
     directed = G.is_directed()
     if directed:
@@ -520,15 +519,13 @@ def all_pairs_node_connectivity(G, nbunch=None, flow_func=None):
     else:
         iter_func = itertools.combinations
 
-    all_pairs = {n: {} for n in nbunch}
-
     # Reuse auxiliary digraph and residual network
     H = build_auxiliary_node_connectivity(G)
     mapping = H.graph["mapping"]
     R = build_residual_network(H, "capacity")
     kwargs = {"flow_func": flow_func, "auxiliary": H, "residual": R}
 
-    for u, v in iter_func(nbunch, 2):
+    for u, v in iter_func(all_pairs, 2):
         K = local_node_connectivity(G, u, v, **kwargs)
         all_pairs[u][v] = K
         if not directed:
