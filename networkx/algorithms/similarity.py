@@ -1846,11 +1846,13 @@ def panther_vector_similarity(
     Returns
     -------
     similarity : dict
-        Dict of nodes to similarity scores (as floats). Scores are the
-        reciprocal Euclidean distance between feature vectors, i.e.,
-        ``1 / ||θ(source) - θ(node)||``. Higher values indicate greater
-        similarity.
-        Note: the self-similarity (i.e., `node`) is not included in the dict.
+        Dict of nodes to similarity scores (as floats). For Euclidean
+        distance ``d`` between feature vectors, scores are
+        ``1 / max(d, numpy.finfo(float).eps)``. Higher values indicate
+        greater similarity; scores are not normalized to [0, 1].
+        Identical feature vectors receive the finite maximum
+        ``1 / numpy.finfo(float).eps`` (approximately ``4.5e15``), not infinity.
+        The source node is not included in the dict.
 
     Examples
     --------
@@ -1867,14 +1869,27 @@ def panther_vector_similarity(
      88: 1.042017380672793}
 
     "Spoke" nodes are structurally similar to one another, so their
-    similarity scores are high
+    similarity scores are high:
 
     >>> result = nx.panther_vector_similarity(G, source=1, seed=42)
-    >>> len(result)
-    5
+    >>> sorted(result.values())
+    [361.0, 361.0, 361.0, 361.0, 4503599627370496.0]
 
     Notes
     -----
+    Non-source isolates are excluded from random-walk starting nodes, but
+    remain candidates for similarity search. They have zero feature vectors,
+    which can yield nonzero similarity scores. An isolated source raises
+    ``NetworkXUnfeasible``.
+
+    Earlier versions used the sampling error bound as the distance floor and
+    normalized scores to [0, 1]. For the same sampled feature vectors and a
+    sampling error bound of at least ``numpy.finfo(float).eps``, the old score
+    is ``min(1.0, sampling_eps * score)``. Here ``score`` is the current score,
+    and ``sampling_eps`` is ``eps``, or ``sqrt(1 / G.number_of_edges())`` when
+    ``eps`` is None. Changes to the sample-size formula mean that the same
+    seed need not reproduce the old feature vectors.
+
     Results may be nondeterministic when feature vectors have the same distances,
     as the KDTree's internal tie-breaking behavior can vary between runs.
     Using the same ``seed`` parameter ensures reproducible results.
@@ -1918,7 +1933,7 @@ def panther_vector_similarity(
 
     # Calculate the path similarities for each node
     for vi_idx, vi in enumerate(G.nodes):
-    vi_paths = index_map_sets[vi] if vi in index_map_sets else set()
+        vi_paths = index_map_sets[vi] if vi in index_map_sets else set()
 
         for node, node_paths in index_map_sets.items():
             # Calculate similarity score
