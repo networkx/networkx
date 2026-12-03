@@ -60,6 +60,17 @@ class TestResourceAllocationIndex:
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         self.test(G, None, [(0, 3, 0.5), (1, 2, 0.5), (1, 3, 0)])
 
+    def test_iterator_ebunch(self):
+        G = nx.path_graph(4)
+        pairs = [(0, 2), (1, 3), (0, 2)]
+        expected = list(self.func(G, pairs))
+        assert list(self.func(G, iter(pairs))) == expected
+
+    def test_iterator_node_not_found(self):
+        G = nx.path_graph(4)
+        with pytest.raises(nx.NodeNotFound):
+            self.func(G, iter([(0, 2), (0, 99)]))
+
 
 class TestJaccardCoefficient:
     @classmethod
@@ -101,6 +112,17 @@ class TestJaccardCoefficient:
         G = nx.Graph()
         G.add_edges_from([(0, 1), (0, 2), (2, 3)])
         self.test(G, None, [(0, 3, 0.5), (1, 2, 0.5), (1, 3, 0)])
+
+    def test_iterator_ebunch(self):
+        G = nx.path_graph(4)
+        pairs = [(0, 2), (1, 3), (0, 2)]
+        expected = list(self.func(G, pairs))
+        assert list(self.func(G, iter(pairs))) == expected
+
+    def test_iterator_node_not_found(self):
+        G = nx.path_graph(4)
+        with pytest.raises(nx.NodeNotFound):
+            self.func(G, iter([(0, 2), (0, 99)]))
 
 
 class TestAdamicAdarIndex:
@@ -613,3 +635,23 @@ class TestWithinInterCluster:
         G.nodes[2]["community"] = 0
         G.nodes[3]["community"] = 0
         self.test(G, None, [(0, 3, 1 / self.delta), (1, 2, 0), (1, 3, 0)])
+
+
+@pytest.mark.parametrize(
+    "predict_func",
+    [
+        nx.resource_allocation_index,
+        nx.jaccard_coefficient,
+        nx.adamic_adar_index,
+        nx.preferential_attachment,
+        nx.common_neighbor_centrality,
+        nx.cn_soundarajan_hopcroft,
+        nx.ra_index_soundarajan_hopcroft,
+        nx.within_inter_cluster,
+    ],
+)
+def test_all_link_prediction_funcs_accept_iterator_ebunch(predict_func):
+    G = nx.path_graph(4)
+    nx.set_node_attributes(G, 0, "community")
+    pairs = [(0, 2), (1, 3), (0, 2)]
+    assert list(predict_func(G, iter(pairs))) == list(predict_func(G, pairs))
