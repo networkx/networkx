@@ -88,7 +88,9 @@ class TestMCS:
         non_chordal_G.add_edges_from([(1, 2), (1, 3), (2, 4), (2, 5), (3, 4), (3, 5)])
         cls.non_chordal_G = non_chordal_G
 
-        cls.self_loop_G = nx.Graph([(1, 1)])
+        self_loop_G = chordal_G.copy()
+        self_loop_G.add_edge(1, 1)
+        cls.self_loop_G = self_loop_G
 
     @pytest.mark.parametrize("G", (nx.DiGraph(), nx.MultiGraph(), nx.MultiDiGraph()))
     def test_is_chordal_not_implemented(self, G):
@@ -132,7 +134,8 @@ class TestMCS:
             frozenset([3, 4, 5, 6]),
         }
         assert set(nx.chordal_graph_cliques(self.chordal_G)) == cliques
-        assert set(nx.chordal_graph_cliques(self.self_loop_G)) == {frozenset([1])}
+        assert set(nx.chordal_graph_cliques(self.self_loop_G)) == cliques
+        assert set(nx.chordal_graph_cliques(nx.path_graph([1, 1]))) == {frozenset([1])}
         with pytest.raises(nx.NetworkXError, match="Input graph is not chordal"):
             set(nx.chordal_graph_cliques(self.non_chordal_G))
         with pytest.raises(nx.NetworkXError, match="Input graph is not chordal"):
