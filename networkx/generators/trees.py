@@ -89,14 +89,13 @@ def prefix_tree(paths, *, attr_name="source"):
         nodes of the prefix tree. One leaf of the tree is associated
         with each path. (Identical paths are associated with the same
         leaf of the tree.)
-    attr_name : str, optional, default="source"
+    attr_name : str or None, optional (default="source")
         Name of the node attribute on which the original data will be stored.
-        By default, this attribute name is ``"source"``, so the original value
-        of any node can be accessed by ``G.nodes[n]["source"]``.
-        If ``attr_name=None``, the original data will not be stored on the
-        graph. The original `paths` cannot be reconstructed without these values,
-        but this may be useful if you're only interested in the topology of
-        the resultant prefix tree.
+        So the original value can be obtained by ``G.nodes[n][attr_name]``.
+        By default, `attr_name` is ``"source"``, so use ``G.nodes[n]["source"]``.
+        If ``attr_name=None`` then no data will be stored on the nodes of the tree.
+        The original `paths` cannot be reconstructed without these values,
+        but it may save memory if all you need is the topology of the prefix tree.
 
     Returns
     -------
