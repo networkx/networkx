@@ -189,7 +189,7 @@ def double_edge_swap(G, nswap=1, max_tries=100, seed=None):
         raise nx.NetworkXError("Number of swaps > number of tries allowed.")
     if len(G) < 4:
         raise nx.NetworkXError("Graph has fewer than four nodes.")
-    if len(G.edges) < 2:
+    if len(set(G.edges())) < 2:
         raise nx.NetworkXError("Graph has fewer than 2 edges")
     multigraph = G.is_multigraph()
     # Instead of choosing uniformly at random from a generated edge list,
