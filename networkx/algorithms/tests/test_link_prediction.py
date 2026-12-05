@@ -1,3 +1,4 @@
+import itertools
 import math
 from functools import partial
 
@@ -613,3 +614,34 @@ class TestWithinInterCluster:
         G.nodes[2]["community"] = 0
         G.nodes[3]["community"] = 0
         self.test(G, None, [(0, 3, 1 / self.delta), (1, 2, 0), (1, 3, 0)])
+
+
+@pytest.mark.parametrize(
+    "func",
+    [
+        nx.resource_allocation_index,
+        nx.jaccard_coefficient,
+        nx.adamic_adar_index,
+        nx.common_neighbor_centrality,
+        nx.preferential_attachment,
+        nx.cn_soundarajan_hopcroft,
+        nx.ra_index_soundarajan_hopcroft,
+        nx.within_inter_cluster,
+    ],
+)
+def test_ebunch_iterator(func):
+    G = nx.path_graph(4)
+    for n in G:
+        G.nodes[n]["community"] = n % 2
+    pairs = [(0, 2), (1, 3), (0, 2), (2, 0)]
+
+    expected = list(func(G, pairs))
+    assert list(func(G, iter(pairs))) == expected
+    assert list(func(G, (pair for pair in pairs))) == expected
+    assert list(func(G, iter([]))) == []
+
+    with pytest.raises(nx.NodeNotFound):
+        func(G, iter([(0, 99)]))
+
+    with pytest.raises(nx.NodeNotFound):
+        func(G, itertools.repeat((0, 99)))

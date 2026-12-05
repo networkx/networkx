@@ -37,11 +37,14 @@ def _apply_prediction(G, func, ebunch=None):
     if ebunch is None:
         ebunch = nx.non_edges(G)
     else:
+        pairs = []
         for u, v in ebunch:
             if u not in G:
                 raise nx.NodeNotFound(f"Node {u} not in G.")
             if v not in G:
                 raise nx.NodeNotFound(f"Node {v} not in G.")
+            pairs.append((u, v))
+        ebunch = pairs
     return ((u, v, func(u, v)) for u, v in ebunch)
 
 
