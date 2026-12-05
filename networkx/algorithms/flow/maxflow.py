@@ -415,6 +415,11 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     partition : pair of node sets
         A partitioning of the nodes that defines a minimum cut.
+        The second set contains every node that can reach the sink
+        in the residual network along edges with spare capacity
+        (``flow < capacity``). The first set is the complement.
+        This can differ from the set of nodes reachable from the
+        source when more than one minimum cut exists.
 
     Raises
     ------
@@ -471,6 +476,13 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     True, it can optionally terminate the algorithm as soon as the maximum flow
     value and the minimum cut can be determined.
 
+    The returned partition is determined by reachability to the sink,
+    not from the source. ``minimum_cut`` always calls the flow function
+    with ``value_only=True``. For the default algorithm,
+    :meth:`preflow_push`, that stops after phase 1 with a maximum
+    preflow, in which "reachable from the source" is not in general a
+    minimum cut, while "can reach the sink" is.
+
     Examples
     --------
     >>> G = nx.DiGraph()
@@ -487,15 +499,15 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     minimum cut and the node partition:
 
     >>> cut_value, partition = nx.minimum_cut(G, "x", "y")
-    >>> reachable, non_reachable = partition
+    >>> source_set, sink_set = partition
 
-    'partition' here is a tuple with the two sets of nodes that define
-    the minimum cut. You can compute the cut set of edges that induce
-    the minimum cut as follows:
+    The second set is the nodes that can reach the sink in the residual
+    network; the first set is the rest. You can compute the cut set of
+    edges that induce the minimum cut as follows:
 
     >>> cutset = set()
-    >>> for u, nbrs in ((n, G[n]) for n in reachable):
-    ...     cutset.update((u, v) for v in nbrs if v in non_reachable)
+    >>> for u, nbrs in ((n, G[n]) for n in source_set):
+    ...     cutset.update((u, v) for v in nbrs if v in sink_set)
     >>> print(sorted(cutset))
     [('c', 'y'), ('x', 'b')]
     >>> cut_value == sum(G.edges[u, v]["capacity"] for (u, v) in cutset)
@@ -525,22 +537,23 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     R = flow_func(flowG, _s, _t, capacity=capacity, value_only=True, **kwargs)
 
-    # The nodes that reach _t in the residual network over edges with
-    # spare capacity (flow < capacity) form one side of the minimum
-    # cut, the rest the other (see the residual network conventions in
-    # the Notes): a reverse breadth-first search from _t.
-    non_reachable = {_t}
+    # The nodes that can reach _t in the residual network over edges
+    # with spare capacity (flow < capacity) form the sink side of a
+    # minimum cut; the complement is the source side. This is a reverse
+    # breadth-first search from _t (see the residual network conventions
+    # in the Notes).
+    reachable_to_t = {_t}
     queue = [_t]
     R_pred = R._pred
     while queue:
         next_layer = []
         for v in queue:
             for u, attr in R_pred[v].items():
-                if u not in non_reachable and attr["flow"] < attr["capacity"]:
-                    non_reachable.add(u)
+                if u not in reachable_to_t and attr["flow"] < attr["capacity"]:
+                    reachable_to_t.add(u)
                     next_layer.append(u)
         queue = next_layer
-    partition = (set(flowG) - non_reachable, non_reachable)
+    partition = (set(flowG) - reachable_to_t, reachable_to_t)
     return (R.graph["flow_value"], partition)
 
 
