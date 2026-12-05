@@ -45,6 +45,24 @@ __all__ = [
 ]
 
 
+def _make_mpl_FancyArrowPatch_legend_stub(
+    legend, orig_handle, xdescent, ydescent, width, height, fontsize
+):
+    """A patch_func for generating a legend patch that matches the color/style
+    of FancyArrowPatch objects (used for representing directed edges).
+
+    See https://matplotlib.org/stable/api/legend_handler_api.html#matplotlib.legend_handler.HandlerPatch
+    for further detail on the legend handler API."""
+    import matplotlib as mpl
+
+    return mpl.patches.FancyArrowPatch(
+        (0, height / 2),
+        (width, height / 2),
+        arrowstyle=orig_handle.get_arrowstyle(),
+        mutation_scale=10,
+    )
+
+
 def apply_matplotlib_colors(
     G, src_attr, dest_attr, map, vmin=None, vmax=None, nodes=True
 ):
@@ -2002,6 +2020,20 @@ def draw_networkx_edges(
                 msg.format("connectionstyle"), category=UserWarning, stacklevel=2
             )
 
+    # When using FancyArrowPatches + labels, add a custom FancyArrowPatch
+    # legend handler to the matplotlib default legend_handlers to fully render
+    # the FancyArrowPatch properties (especially the arrowstyle) in the legend
+    # NOTE: Worth seeing if matplotlib is willing to upstream a FancyArrowPatch
+    # handler so we don't have to do this step!
+    if not use_linecollection and label is not None:
+        mpl.legend.Legend.update_default_handler_map(
+            {
+                mpl.patches.FancyArrowPatch: mpl.legend_handler.HandlerPatch(
+                    patch_func=_make_mpl_FancyArrowPatch_legend_stub
+                )
+            }
+        )
+
     # NOTE: Arrowstyle modification must occur after the warnings section
     if arrowstyle is None:
         arrowstyle = "-|>" if G.is_directed() else "-"
@@ -2113,21 +2145,10 @@ def draw_networkx_edges(
         edge_viz_obj = []
         for i in range(len(edgelist)):
             arrow = fancy_arrow_factory(i)
+            if i == 0 and label is not None:
+                arrow.set_label(label)
             ax.add_patch(arrow)
             edge_viz_obj.append(arrow)
-        if label is not None:
-            # Match the line legend used for edges drawn as a collection.
-            first_arrow = edge_viz_obj[0]
-            ax.add_artist(
-                mpl.lines.Line2D(
-                    [],
-                    [],
-                    color=first_arrow.get_edgecolor(),
-                    linewidth=first_arrow.get_linewidth(),
-                    linestyle=first_arrow.get_linestyle(),
-                    label=label,
-                )
-            )
 
     # update view after drawing
     padx, pady = 0.05 * w, 0.05 * h
