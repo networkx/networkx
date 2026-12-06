@@ -378,6 +378,44 @@ class TestGenericPath:
         G.add_edge(1, 2, weight=100)
         assert [[0, 1, 2]] == sorted(nx.all_shortest_paths(G, 0, 2, weight="weight"))
 
+    @pytest.mark.parametrize("method", ["dijkstra", "bellman-ford"])
+    @pytest.mark.parametrize("graph_type", [nx.Graph, nx.DiGraph])
+    def test_all_shortest_paths_zero_weight_edge_off_path(self, method, graph_type):
+        # The zero-weight edge 0-1 is not on the path to 2, but it still makes
+        # 1 a predecessor of the source, which used to yield [0, 2] twice.
+        G = graph_type()
+        G.add_edge(0, 1, weight=0)
+        G.add_edge(1, 0, weight=0)
+        G.add_edge(0, 2, weight=1)
+        paths = list(nx.all_shortest_paths(G, 0, 2, weight="weight", method=method))
+        assert paths == [[0, 2]]
+
+    @pytest.mark.parametrize("method", ["dijkstra", "bellman-ford"])
+    def test_all_shortest_paths_zero_weight_cycle_through_source(self, method):
+        G = nx.Graph()
+        nx.add_cycle(G, [0, 1, 2], weight=0)
+        G.add_edge(0, 3, weight=1)
+        paths = list(nx.all_shortest_paths(G, 0, 3, weight="weight", method=method))
+        assert paths == [[0, 3]]
+        # longer directed zero-weight cycle back into the source
+        D = nx.DiGraph()
+        nx.add_cycle(D, [0, 1, 2, 3], weight=0)
+        D.add_edge(0, 4, weight=1)
+        paths = list(nx.all_shortest_paths(D, 0, 4, weight="weight", method=method))
+        assert paths == [[0, 4]]
+
+    def test_single_source_all_shortest_paths_zero_weight_cycle(self):
+        G = nx.Graph()
+        nx.add_cycle(G, [0, 1, 2], weight=0)
+        G.add_edge(0, 3, weight=1)
+        ans = dict(nx.single_source_all_shortest_paths(G, 0, weight="weight"))
+        assert ans[0] == [[0]]
+        assert sorted(ans[1]) == [[0, 1], [0, 2, 1]]
+        assert sorted(ans[2]) == [[0, 1, 2], [0, 2]]
+        assert ans[3] == [[0, 3]]
+        all_pairs = dict(nx.all_pairs_all_shortest_paths(G, weight="weight"))
+        assert all(len(set(map(tuple, p))) == len(p) for p in all_pairs[0].values())
+
     def test_all_shortest_paths_raise(self):
         with pytest.raises(nx.NetworkXNoPath):
             G = nx.path_graph(4)

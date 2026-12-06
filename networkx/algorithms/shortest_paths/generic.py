@@ -707,6 +707,12 @@ def _build_paths_from_predecessors(sources, target, pred):
         node = path[-1]
         if node in sources:
             yield path[::-1]
+            # A source can still have predecessors (zero-weight cycles through
+            # it), but no simple path continues past it. Backtrack right away so
+            # the same path is not yielded again when we return to this node.
+            stack.popitem()
+            path.pop()
+            continue
         for predecessor in stack[node]:
             if predecessor in stack:
                 continue
