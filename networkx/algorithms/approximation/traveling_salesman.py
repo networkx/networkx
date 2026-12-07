@@ -355,6 +355,11 @@ def traveling_salesman_problem(
     return best_path
 
 
+# Node attribute asadpour_atsp uses to pass the demands to min_cost_flow. It is
+# removed from G again before asadpour_atsp returns.
+_ASADPOUR_DEMAND = "__ASADPOUR_DEMAND__"
+
+
 @not_implemented_for("undirected")
 @py_random_state(2)
 @nx._dispatchable(edge_attrs="weight", mutates_input=True)
@@ -411,6 +416,13 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
 
     NetworkXNotImplemented
         If `G` is an undirected graph.
+
+    Notes
+    -----
+    The internal min cost flow step needs node demands, which are stored on `G`
+    under the node attribute ``"__ASADPOUR_DEMAND__"`` and removed again before
+    this function returns. A node attribute of that name does not survive the
+    call; no other node or edge data on `G` is touched.
 
     References
     ----------
@@ -497,21 +509,18 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
             t_star.add_edge(v, u, **{weight: d})
 
     # Find the node demands needed to neutralize the flow of t_star in G. The
-    # demands are only an input to the min cost flow below, so write them under
-    # an attribute name no node already uses and drop it again afterwards. That
-    # leaves the input graph unchanged without copying it.
-    demand = "demand"
-    while any(demand in d for d in G.nodes.values()):
-        demand += "#"
+    # demands are only an input to the min cost flow below, so they go under a
+    # sentinel attribute name which is dropped again afterwards. That leaves the
+    # input graph unchanged without copying it.
     node_demands = {n: t_star.out_degree(n) - t_star.in_degree(n) for n in t_star}
-    nx.set_node_attributes(G, node_demands, demand)
+    nx.set_node_attributes(G, node_demands, _ASADPOUR_DEMAND)
 
     # Find the min_cost_flow
     try:
-        flow_dict = nx.min_cost_flow(G, demand)
+        flow_dict = nx.min_cost_flow(G, _ASADPOUR_DEMAND)
     finally:
         for n in node_demands:
-            del G.nodes[n][demand]
+            del G.nodes[n][_ASADPOUR_DEMAND]
 
     # Build the flow into t_star
     for source, values in flow_dict.items():
