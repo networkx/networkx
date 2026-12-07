@@ -424,7 +424,8 @@ class TestLPAwbPlus:
         # BRIM algorithm in Barber (2007) reports Q = 0.34554 as the
         # best partition on the Davis Southern Women network (Table I).
         # LPAwb+ is stochastic; this seed reaches the published optimum.
-        G = nx.davis_southern_women_graph()
+        # Integer labels make set order independent of PYTHONHASHSEED.
+        G = nx.convert_node_labels_to_integers(nx.davis_southern_women_graph())
         women = {n for n, d in G.nodes(data=True) if d["bipartite"] == 0}
         comms = bipartite.lpawb_plus_communities(G, women, seed=0)
         Q = bipartite.modularity(G, comms, women)
