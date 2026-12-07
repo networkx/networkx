@@ -251,11 +251,12 @@ def _bipartite_modularity_merge_delta(
 
 @not_implemented_for("directed")
 @py_random_state("seed")
-@nx._dispatchable(name="lpawb_plus_communities", edge_attrs="weight")
+@nx._dispatchable(edge_attrs="weight")
 def lpawb_plus_communities(G, nodes, weight="weight", seed=None):
     r"""Find communities in a bipartite graph using LPAwb+.
 
-    LPAwb+ (Beckett, 2016) [1]_ is a two-stage algorithm that maximizes
+    The Label Propagation Algorithm for weighted bipartite networks
+    (LPAwb+) from Beckett, 2016 [1]_ is a two-stage algorithm that maximizes
     Barber's weighted bipartite modularity $Q_B$ [2]_:
 
     .. math::
@@ -304,7 +305,7 @@ def lpawb_plus_communities(G, nodes, weight="weight", seed=None):
             - \frac{k_A d_B + k_B d_A}{m^2}
 
     where $e_{AB}$ is the (weighted) number of edges between nodes
-    labelled $A$ and nodes labelled $B$, and $k_\cdot$, $d_\cdot$ are
+    labeled $A$ and nodes labeled $B$, and $k_\cdot$, $d_\cdot$ are
     per-module red/blue degree sums.
 
     Parameters
@@ -312,9 +313,9 @@ def lpawb_plus_communities(G, nodes, weight="weight", seed=None):
     G : NetworkX Graph
         An undirected bipartite graph. May be weighted.
 
-    nodes : container of nodes
-        A container with all the nodes in one bipartite set. The other
-        set is inferred as ``set(G) - set(nodes)``. Following the
+    nodes : iterable of nodes
+        An iterable with all nodes in **one** bipartite node set. The
+        other set is inferred as ``set(G) - set(nodes)``. Following the
         bipartite subpackage convention, the caller is responsible for
         providing a valid bipartite graph and a valid node set.
 
