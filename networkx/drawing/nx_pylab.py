@@ -300,6 +300,7 @@ def display(
             * h_align : center
             * v_align : center
             * bbox : Dict describing a `matplotlib.patches.FancyBboxPatch`.
+            * rotation : 0,
               Default is None.
 
         * - node_shape
@@ -407,6 +408,7 @@ def display(
         * v_align : The vertical alignment of the label.
             one of "top", "center", "bottom"; default: "center"
         * bbox : A dict of parameters for `matplotlib.patches.FancyBboxPatch`.
+        * rotation : The degree of angle to rotate the label.
 
         Visible nodes without this attribute will be treated as if the value was True.
 
@@ -544,6 +546,7 @@ def display(
             "h_align": "center",
             "v_align": "center",
             "bbox": None,
+            "rotation": 0,
         },
         "node_shape": "o",
         "node_alpha": 1.0,
@@ -949,6 +952,7 @@ def display(
                 verticalalignment=lbl.get("v_align", defaults["node_label"]["v_align"]),
                 transform=canvas.transData,
                 bbox=lbl.get("bbox", defaults["node_label"]["bbox"]),
+                rotation=lbl.get("rotation", defaults["node_label"]["rotation"]),
             )
 
     ### Draw edges
