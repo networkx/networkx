@@ -358,14 +358,6 @@ class TestBipartiteModularityMergeDelta:
         assert q_merge_leaf == pytest.approx(q_merge_agg)
 
 
-def _partition_covers_graph(communities, G):
-    seen = set()
-    for c in communities:
-        assert seen.isdisjoint(c)
-        seen.update(c)
-    assert seen == set(G)
-
-
 class TestLPAwbPlus:
     def test_two_disjoint_k22_components(self):
         # Two K_{2,2} components; LPAwb+ should recover them exactly,
@@ -375,7 +367,7 @@ class TestLPAwbPlus:
         G.add_edges_from([(4, 6), (4, 7), (5, 6), (5, 7)])
         red = {0, 1, 4, 5}
         comms = bipartite.lpawb_plus_communities(G, red, seed=42)
-        _partition_covers_graph(comms, G)
+        assert nx.community.is_partition(G, comms)
         assert sorted(map(sorted, comms)) == [[0, 1, 2, 3], [4, 5, 6, 7]]
         assert bipartite.modularity(G, comms, red) == pytest.approx(0.5)
 
@@ -387,7 +379,7 @@ class TestLPAwbPlus:
                     G.add_edge(off + r, off + 2 + b)
         red = {n for n in G if n % 5 < 2}
         comms = bipartite.lpawb_plus_communities(G, red, seed=1)
-        _partition_covers_graph(comms, G)
+        assert nx.community.is_partition(G, comms)
         assert len(comms) == 3
         assert bipartite.modularity(G, comms, red) == pytest.approx(2 / 3)
 
@@ -399,7 +391,7 @@ class TestLPAwbPlus:
         G.add_edge(1, 3, weight=1)
         red = {0, 1}
         comms = bipartite.lpawb_plus_communities(G, red, seed=0)
-        _partition_covers_graph(comms, G)
+        assert nx.community.is_partition(G, comms)
         assert sorted(map(sorted, comms)) == [[0, 2], [1, 3]]
         assert bipartite.modularity(G, comms, red) == pytest.approx(0.375)
 
@@ -408,7 +400,7 @@ class TestLPAwbPlus:
         # *some* valid partition covering the graph.
         G = nx.complete_bipartite_graph(2, 2)
         comms = bipartite.lpawb_plus_communities(G, {0, 1}, seed=0)
-        _partition_covers_graph(comms, G)
+        assert nx.community.is_partition(G, comms)
         assert bipartite.modularity(G, comms, {0, 1}) == pytest.approx(0.0)
 
     def test_returns_list_of_sets(self):
@@ -431,15 +423,12 @@ class TestLPAwbPlus:
         # Beckett's LPAwb+ is designed to maximize Barber's Q_B; the
         # BRIM algorithm in Barber (2007) reports Q = 0.34554 as the
         # best partition on the Davis Southern Women network (Table I).
-        # LPAwb+ is stochastic, so we run multiple seeds and check that
-        # the best is at least as good.
+        # LPAwb+ is stochastic; this seed reaches the published optimum.
         G = nx.davis_southern_women_graph()
         women = {n for n, d in G.nodes(data=True) if d["bipartite"] == 0}
-        best = -float("inf")
-        for s in range(20):
-            comms = bipartite.lpawb_plus_communities(G, women, seed=s)
-            best = max(best, bipartite.modularity(G, comms, women))
-        assert best >= 0.34554 - 1e-4
+        comms = bipartite.lpawb_plus_communities(G, women, seed=0)
+        Q = bipartite.modularity(G, comms, women)
+        assert Q == pytest.approx(0.34554, abs=1e-4)
 
     def test_directed_not_implemented(self):
         G = nx.DiGraph([(0, 2), (1, 3)])
@@ -464,7 +453,7 @@ class TestLPAwbPlus:
         G.add_node(1)  # isolated red
         G.add_node(3)  # isolated blue
         comms = bipartite.lpawb_plus_communities(G, {0, 1}, seed=0)
-        _partition_covers_graph(comms, G)
+        assert nx.community.is_partition(G, comms)
 
     def test_nodes_on_larger_side(self):
         # Passing the larger bipartite set as `nodes` should give the
