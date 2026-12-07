@@ -377,6 +377,10 @@ class TestGenericPath:
         G.add_edge(0, 1, weight=0)
         G.add_edge(1, 2, weight=100)
         assert [[0, 1, 2]] == sorted(nx.all_shortest_paths(G, 0, 2, weight="weight"))
+        G = nx.Graph()
+        G.add_edge(0, 1, weight=0)
+        G.add_edge(0, 2, weight=1)
+        assert [[0, 2]] == list(nx.all_shortest_paths(G, 0, 2, weight="weight"))
 
     def test_all_shortest_paths_raise(self):
         with pytest.raises(nx.NetworkXNoPath):
