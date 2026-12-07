@@ -282,6 +282,27 @@ class TestNavigableSmallWorldGraph:
         assert G1.number_of_edges() > G2.number_of_edges()
         assert G2.number_of_edges() > G3.number_of_edges()
 
+    def test_no_selfloops_and_unbiased_targets(self):
+        # Regression test for gh-9079: off-by-one in probs caused self-loops
+        # and prevented selecting node index 0 as a long-range contact.
+        for s in range(50):
+            G = nx.navigable_small_world_graph(3, p=1, q=2, seed=s)
+            assert list(nx.selfloop_edges(G)) == []
+
+        G1 = nx.navigable_small_world_graph(1, p=1, q=2, seed=42)
+        assert list(G1.nodes) == [(0, 0)]
+        assert list(G1.edges) == []
+
+        center = (1, 1)
+        corners = {(0, 0), (0, 2), (2, 0), (2, 2)}
+        seen_corners = set()
+        for s in range(200):
+            G = nx.navigable_small_world_graph(3, p=1, q=1, seed=s)
+            for _, v in G.out_edges(center):
+                if v in corners:
+                    seen_corners.add(v)
+        assert seen_corners == corners
+
 
 class TestThresholdedRandomGeometricGraph:
     """Unit tests for :func:`~networkx.thresholded_random_geometric_graph`"""

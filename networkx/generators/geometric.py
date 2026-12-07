@@ -686,18 +686,23 @@ def navigable_small_world_graph(n, p=1, q=1, r=2, dim=2, seed=None):
 
     G = nx.DiGraph()
     nodes = list(product(range(n), repeat=dim))
+    G.add_nodes_from(nodes)
     for p1 in nodes:
-        probs = [0]
+        probs = []
+        candidates = []
         for p2 in nodes:
             if p1 == p2:
                 continue
             d = sum((abs(b - a) for a, b in zip(p1, p2)))
             if d <= p:
                 G.add_edge(p1, p2)
+            candidates.append(p2)
             probs.append(d**-r)
+        if not candidates:
+            continue
         cdf = list(accumulate(probs))
         for _ in range(q):
-            target = nodes[bisect_left(cdf, seed.uniform(0, cdf[-1]))]
+            target = candidates[bisect_left(cdf, seed.uniform(0, cdf[-1]))]
             G.add_edge(p1, target)
     return G
 
