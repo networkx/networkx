@@ -670,3 +670,30 @@ def test_spanning_arborescence_extreme_weights():
     assert nx.is_arborescence(T_min)
     assert sorted(T_min.edges()) == [(0, 1), (1, 2)]
     assert T_min[0][1]["weight"] == 1e308
+
+
+def test_spanning_arborescence_edgeless_graphs():
+    null_graph = nx.DiGraph()
+    assert list(nx.algorithms.tree.minimal_branching(null_graph).nodes()) == []
+    with pytest.raises(nx.NetworkXPointlessConcept):
+        nx.minimum_spanning_arborescence(null_graph)
+    with pytest.raises(nx.NetworkXPointlessConcept):
+        nx.maximum_spanning_arborescence(null_graph)
+
+    single_node = nx.DiGraph()
+    single_node.add_node(0)
+    assert list(nx.algorithms.tree.minimal_branching(single_node).nodes()) == [0]
+    assert list(nx.minimum_spanning_arborescence(single_node).nodes()) == [0]
+    assert list(nx.maximum_spanning_arborescence(single_node).nodes()) == [0]
+
+    edgeless = nx.DiGraph()
+    edgeless.add_nodes_from([0, 1])
+    assert list(nx.algorithms.tree.minimal_branching(edgeless).nodes()) == [0, 1]
+    with pytest.raises(
+        nx.NetworkXException, match="No minimum spanning arborescence in G."
+    ):
+        nx.minimum_spanning_arborescence(edgeless)
+    with pytest.raises(
+        nx.NetworkXException, match="No maximum spanning arborescence in G."
+    ):
+        nx.maximum_spanning_arborescence(edgeless)
