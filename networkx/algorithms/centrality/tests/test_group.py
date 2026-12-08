@@ -522,6 +522,101 @@ class TestGroupClosenessCentrality:
         with pytest.raises(nx.NodeNotFound):
             nx.group_closeness_centrality(nx.path_graph(5), [6, 7, 8])
 
+    def test_group_closeness_unreachable_nodes_do_not_inflate(self):
+        """
+        Adding unreachable nodes must not increase group closeness.
+
+        On a 5-node path, group [0] can reach 4 nodes at total
+        distance 1 + 2 + 3 + 4 = 10, so the reachable-only value is
+        4 / 10 = 0.4. With wf_improved=True each isolated node shrinks
+        the reachable fraction (4 / |V-S|); with wf_improved=False
+        the value stays 0.4. Before the fix the values were
+        0.4 -> 0.5 -> 1.4 as isolated nodes were added.
+        """
+        G = nx.path_graph(5)
+        assert nx.group_closeness_centrality(G, [0]) == pytest.approx(0.4)
+        no_wf = nx.group_closeness_centrality(G, [0], wf_improved=False)
+        assert no_wf == pytest.approx(0.4)
+
+        G.add_node(100)
+        assert nx.group_closeness_centrality(G, [0]) == pytest.approx(0.32)
+        no_wf = nx.group_closeness_centrality(G, [0], wf_improved=False)
+        assert no_wf == pytest.approx(0.4)
+
+        G.add_nodes_from(range(101, 110))
+        assert nx.group_closeness_centrality(G, [0]) == pytest.approx(4 / 14 * 0.4)
+        no_wf = nx.group_closeness_centrality(G, [0], wf_improved=False)
+        assert no_wf == pytest.approx(0.4)
+
+    @pytest.mark.parametrize("wf_improved", [True, False])
+    def test_group_closeness_single_node_matches_closeness_centrality(
+        self, wf_improved
+    ):
+        """
+        A singleton group [u] matches closeness_centrality(G, u)
+        with the same wf_improved value, on connected, disconnected,
+        directed and weighted graphs.
+        """
+        # (graph, keyword arguments for the weighted case)
+        weighted = nx.Graph()
+        weighted.add_edge(0, 1, weight=2.0)
+        weighted.add_edge(1, 2, weight=3.0)
+        weighted.add_node(3)
+        disconnected = nx.Graph([(0, 1), (2, 3)])
+        disconnected.add_node(4)  # isolated node
+        graphs = [
+            # Connected graph
+            (nx.path_graph(5), {}),
+            # Disconnected graph: two components plus an isolated node
+            (disconnected, {}),
+            # Directed path graph (incoming distance is used)
+            (nx.path_graph(5, create_using=nx.DiGraph), {}),
+            # Weighted disconnected graph
+            (weighted, {"weight": "weight"}),
+        ]
+        for G, kwargs in graphs:
+            for u in G:
+                group_value = nx.group_closeness_centrality(
+                    G, [u], wf_improved=wf_improved, **kwargs
+                )
+                if "weight" in kwargs:
+                    single_value = nx.closeness_centrality(
+                        G, u, distance="weight", wf_improved=wf_improved
+                    )
+                else:
+                    single_value = nx.closeness_centrality(
+                        G, u, wf_improved=wf_improved
+                    )
+                assert group_value == pytest.approx(single_value)
+
+    def test_group_closeness_directed_path_ordering(self):
+        """
+        On a directed path, a node reachable from many nodes scores
+        higher than one reachable from few. Before the fix node 1
+        (reachable only from node 0) scored 9.0 and node 9 (reachable
+        from all 9 others) scored 0.2.
+        """
+        D = nx.path_graph(10, create_using=nx.DiGraph)
+        c1 = nx.group_closeness_centrality(D, [1])
+        c9 = nx.group_closeness_centrality(D, [9])
+        assert c1 == pytest.approx(1 / 9)
+        assert c9 == pytest.approx(0.2)
+        assert c1 < c9
+        # The ordering needs the wf_improved scaling: without it the
+        # reachable-only values are 1.0 for node 1 and 0.2 for node 9.
+        c1_no_wf = nx.group_closeness_centrality(D, [1], wf_improved=False)
+        c9_no_wf = nx.group_closeness_centrality(D, [9], wf_improved=False)
+        assert c1_no_wf == pytest.approx(1.0)
+        assert c9_no_wf == pytest.approx(0.2)
+
+    def test_group_closeness_all_nodes_in_group(self):
+        """
+        A group containing every node has closeness 0: there are no
+        nodes outside the group to be close to.
+        """
+        G = nx.path_graph(4)
+        assert nx.group_closeness_centrality(G, list(G)) == 0.0
+
 
 class TestGroupDegreeCentrality:
     def test_group_degree_centrality_single_node(self):

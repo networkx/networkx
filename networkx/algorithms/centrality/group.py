@@ -555,7 +555,7 @@ def _prominent(k, info, D, nodes, greedy):
 
 
 @nx._dispatchable(edge_attrs="weight")
-def group_closeness_centrality(G, S, weight=None):
+def group_closeness_centrality(G, S, weight=None, wf_improved=True):
     r"""Compute the group closeness centrality for a group of nodes.
 
     Group closeness centrality of a group of nodes $S$ is a measure
@@ -571,6 +571,21 @@ def group_closeness_centrality(G, S, weight=None):
     the group $S$ from $v$ defined as above. ($V-S$ is the set of nodes
     in $V$ that are not in $S$).
 
+    Nodes in $V-S$ that cannot reach $S$ have infinite distance, so
+    they are left out of both the sum and the count. With the default
+    ``wf_improved=True``, the result is additionally scaled by the
+    fraction of non-group nodes that can reach $S$ (the Wasserman and
+    Faust improved formula, as in `closeness_centrality`)::
+
+       c_{close}(S) = \frac{|R(S)|}{|V-S|} \cdot
+                      \frac{|R(S)|}{\sum_{v \in R(S)} d_{S, v}}
+
+    where $R(S)$ is the set of nodes in $V-S$ that can reach $S$.
+    With ``wf_improved=False`` the scaling factor is omitted, so the
+    centrality is measured over the reachable nodes only. On graphs
+    where every node outside $S$ can reach $S$ both formulas agree
+    with the original one above.
+
     Parameters
     ----------
     G : graph
@@ -584,6 +599,12 @@ def group_closeness_centrality(G, S, weight=None):
        If None, all edge weights are considered equal.
        Otherwise holds the name of the edge attribute used as weight.
        The weight of an edge is treated as the length or distance between the two sides.
+
+    wf_improved : bool, optional (default=True)
+       If True, scale by the fraction of non-group nodes that are
+       reachable. This gives the Wasserman and Faust improved formula.
+       For graphs where all non-group nodes are reachable, it is the
+       same as the original formula.
 
     Raises
     ------
@@ -603,6 +624,7 @@ def group_closeness_centrality(G, S, weight=None):
     -----
     The measure was introduced in [1]_.
     The formula implemented here is described in [2]_.
+    The Wasserman and Faust formulation is described in [3]_.
 
     Higher values of closeness indicate greater centrality.
 
@@ -619,6 +641,10 @@ def group_closeness_centrality(G, S, weight=None):
     Zero edge weights can produce an infinite number of equal length
     paths between pairs of nodes.
 
+    A singleton group ``[u]`` gives the same value as
+    ``closeness_centrality(G, u)`` when called with the same
+    ``wf_improved`` value.
+
     References
     ----------
     .. [1] M G Everett and S P Borgatti:
@@ -630,24 +656,32 @@ def group_closeness_centrality(G, S, weight=None):
        Disk Resident Graphs.
        WWWConference Proceedings, 2014. 689-694.
        https://doi.org/10.1145/2567948.2579356
+    .. [3] pg. 201 of Wasserman, S. and Faust, K.,
+       Social Network Analysis: Methods and Applications, 1994,
+       Cambridge University Press.
     """
     if G.is_directed():
         G = G.reverse()  # reverse view
-    closeness = 0  # initialize to 0
     V = set(G)  # set of nodes in G
     S = set(S)  # set of nodes in group S
     V_S = V - S  # set of nodes in V but not S
     shortest_path_lengths = nx.multi_source_dijkstra_path_length(G, S, weight=weight)
-    # accumulation
-    for v in V_S:
-        try:
-            closeness += shortest_path_lengths[v]
-        except KeyError:  # no path exists
-            closeness += 0
-    try:
-        closeness = len(V_S) / closeness
-    except ZeroDivisionError:  # 1 / 0 assumed as 0
-        closeness = 0
+    # Only nodes that can reach S count: an unreachable node has infinite
+    # distance, so it contributes neither to the total distance nor to the
+    # number of nodes in the numerator. (Previously the missing distance
+    # was silently treated as 0, which inflated the result whenever
+    # unreachable nodes were added.)
+    reachable = [v for v in V_S if v in shortest_path_lengths]
+    total_distance = sum(shortest_path_lengths[v] for v in reachable)
+    if total_distance == 0:
+        # No reachable node outside S (or all distances are 0):
+        # 1 / 0 is taken as 0, as before.
+        return 0.0
+    closeness = len(reachable) / total_distance
+    if wf_improved:
+        # Scale by the fraction of non-group nodes that are reachable,
+        # as in closeness_centrality with wf_improved=True.
+        closeness *= len(reachable) / len(V_S)
     return closeness
 
 
