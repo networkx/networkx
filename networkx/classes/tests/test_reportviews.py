@@ -125,6 +125,9 @@ class TestNodeDataView:
         nwv_def = G.nodes(data="foo", default="biz")
         assert (7, "biz") in nwv_def
         assert (3, "bar") in nwv_def
+        assert 99 not in nwv_def
+        assert () not in nwv_def
+        assert (1, 2, 3) not in nwv_def
 
     def test_getitem(self):
         G = self.G.copy()
@@ -174,6 +177,10 @@ class TestNodeDataView:
                 assert d == "bar"
             else:
                 assert d == 1
+
+    def test_from_iterable(self):
+        with pytest.raises(TypeError, match="not iterable"):
+            NodeDataView._from_iterable(None)
 
 
 def test_nodedataview_unhashable():
@@ -350,6 +357,11 @@ class TestEdgeDataView:
         assert (1, 4) not in ev
         assert (1, 90) not in ev
         assert (90, 1) not in ev
+        evd = evr(data=True)
+        assert (1, 2, {}) in evd
+        assert (1, 4, {}) not in evd
+        assert (1, 90, {}) not in evd
+        assert (90, 1, {}) not in evd
 
     def test_contains_with_nbunch(self):
         evr = self.eview(self.G)
@@ -492,6 +504,12 @@ class TestMultiEdgeDataView(TestEdgeDataView):
         assert (7, 8) not in ev
         assert (8, 9) not in ev
 
+    def test_contains_with_keys(self):
+        evr = self.eview(self.G)
+        evk = evr(nbunch=[0, 1, 2], keys=True)
+        assert (1, 2, 0) in evk
+        assert (1, 2, 1) not in evk
+
 
 class TestOutMultiEdgeDataView(TestOutEdgeDataView):
     @classmethod
@@ -524,6 +542,12 @@ class TestOutMultiEdgeDataView(TestOutEdgeDataView):
         assert (7, 8) not in ev
         assert (8, 9) not in ev
 
+    def test_contains_with_keys(self):
+        evr = self.eview(self.G)
+        evk = evr(nbunch=[0, 1, 2], keys=True)
+        assert (1, 2, 0) in evk
+        assert (1, 2, 1) not in evk
+
 
 class TestInMultiEdgeDataView(TestOutMultiEdgeDataView):
     @classmethod
@@ -540,6 +564,11 @@ class TestInMultiEdgeDataView(TestOutMultiEdgeDataView):
             + "(6, 7, {}), (7, 8, {})])"
         )
         assert repr(ev) == rep
+
+    def test_contains_with_keys(self):
+        evr = self.eview(self.G)
+        evk = evr(nbunch=[0, 1, 2], keys=True)
+        assert (1, 2, 0) in evk
 
     def test_contains_with_nbunch(self):
         evr = self.eview(self.G)
@@ -730,6 +759,17 @@ class TestOutEdgeView(TestEdgeView):
         assert (7, 8) not in evn
         assert (8, 9) not in evn
 
+    def test_graph_deleted(self):
+        import gc
+
+        G = self.G.copy()
+        ev = self.eview(G)
+        assert ev._graph is G
+        del G
+        gc.collect()
+        with pytest.raises(ReferenceError, match="no longer exists"):
+            _ = ev._graph
+
 
 class TestInEdgeView(TestEdgeView):
     @classmethod
@@ -756,6 +796,12 @@ class TestInEdgeView(TestEdgeView):
         assert (5, 6) not in evn
         assert (7, 8) not in evn
         assert (8, 9) not in evn
+
+    def test_getitem(self):
+        ev = self.eview(self.G)
+        assert ev[0, 1] == {}
+        with pytest.raises(KeyError, match=r".*edge.*is not in the graph"):
+            _ = ev[42, 42]
 
 
 class TestMultiEdgeView(TestEdgeView):
@@ -942,6 +988,11 @@ class TestMultiEdgeView(TestEdgeView):
         assert (7, 8) not in evn
         assert (8, 9) not in evn
 
+    def test_contains_invalid(self):
+        ev = self.eview(self.G)
+        with pytest.raises(ValueError, match="MultiEdge must have length 2 or 3"):
+            _ = (1, 2, 0, 0) in ev
+
 
 class TestOutMultiEdgeView(TestMultiEdgeView):
     @classmethod
@@ -1007,6 +1058,12 @@ class TestInMultiEdgeView(TestMultiEdgeView):
         assert (5, 6) not in evn
         assert (7, 8) not in evn
         assert (8, 9) not in evn
+
+    def test_getitem(self):
+        ev = self.eview(self.G)
+        assert ev[1, 2, 3] == {"foo": "bar"}
+        with pytest.raises(KeyError, match=r".*edge.*is not in the graph"):
+            _ = ev[42, 42, 42]
 
 
 # Degrees
@@ -1094,6 +1151,17 @@ class TestDegreeView:
     def test_len(self):
         dv = self.dview(self.G)
         assert len(dv) == 6
+
+    def test_graph_deleted(self):
+        import gc
+
+        G = self.GRAPH()
+        dv = self.dview(G)
+        assert dv._graph is G
+        del G
+        gc.collect()
+        with pytest.raises(ReferenceError, match="no longer exists"):
+            _ = dv._graph
 
 
 class TestDiDegreeView(TestDegreeView):
@@ -1254,6 +1322,13 @@ class TestMultiDegreeView(TestDegreeView):
         assert dvd[1] == 7
         assert dvd[2] == 2
         assert dvd[3] == 7
+
+    def test_selfloop_weight(self):
+        G = self.G.copy()
+        G.add_edge(0, 0, foo=4)
+        dvw = self.dview(G, weight="foo")
+        assert dict(dvw)[0] == 9
+        assert dvw[0] == 9
 
 
 class TestDiMultiDegreeView(TestMultiDegreeView):
