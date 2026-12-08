@@ -357,7 +357,7 @@ def traveling_salesman_problem(
 
 # Node attribute asadpour_atsp uses to pass the demands to min_cost_flow. It is
 # removed from G again before asadpour_atsp returns.
-_ASADPOUR_DEMAND = "__ASADPOUR_DEMAND__"
+_ASADPOUR_DEMAND = "__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"
 
 
 @not_implemented_for("undirected")
@@ -420,9 +420,9 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
     Notes
     -----
     The internal min cost flow step needs node demands, which are stored on `G`
-    under the node attribute ``"__ASADPOUR_DEMAND__"`` and removed again before
-    this function returns. A node attribute of that name does not survive the
-    call; no other node or edge data on `G` is touched.
+    under the node attribute ``"__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"`` and
+    removed again before this function returns. A node attribute of that name
+    does not survive the call; no other node or edge data on `G` is touched.
 
     References
     ----------
