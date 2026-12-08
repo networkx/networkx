@@ -654,7 +654,10 @@ def test_minimum_cut_partition_is_sink_reachable():
         (46, 47, 1),
     ]:
         G.add_edge(u, v, capacity=c)
-    cut_value, (source_set, sink_set) = nx.minimum_cut(G, 35, 47)
-    assert cut_value == 1
-    assert source_set == {35, 36, 37, 39, 40, 41, 46}
-    assert sink_set == {47}
+    for flow_func in flow_funcs:
+        cut_value, (source_set, sink_set) = nx.minimum_cut(
+            G, 35, 47, flow_func=flow_func
+        )
+        assert cut_value == 1
+        assert source_set == {35, 36, 37, 39, 40, 41, 46}
+        assert sink_set == {47}

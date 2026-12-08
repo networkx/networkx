@@ -415,11 +415,7 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     partition : pair of node sets
         A partitioning of the nodes that defines a minimum cut.
-        The second set contains every node that can reach the sink
-        in the residual network along edges with spare capacity
-        (``flow < capacity``). The first set is the complement.
-        This can differ from the set of nodes reachable from the
-        source when more than one minimum cut exists.
+        The first set contains the source and the second set the sink.
 
     Raises
     ------
