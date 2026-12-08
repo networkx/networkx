@@ -433,9 +433,9 @@ def lpawb_plus_communities(G, nodes, weight="weight", seed=None):
             y_x * opposite_strength[current] / M
         )
 
-        # Find the best non-current label, breaking ties uniformly at
-        # random via reservoir replacement (probability 1/k for the k-th
-        # tied candidate seen).
+        # Find the best label. The current label wins ties. Ties among
+        # non-current labels are broken uniformly at random via reservoir
+        # replacement (probability 1/k for the k-th tied candidate seen).
         best_score = current_score
         best = current
         ties = 0
@@ -451,9 +451,6 @@ def lpawb_plus_communities(G, nodes, weight="weight", seed=None):
                 ties += 1
                 if seed.random() < 1 / ties:
                     best = g
-        # If the best found still ties with current, keep current.
-        if best_score == current_score:
-            return current
         return best
 
     # Paper convention: update blue, then red, repeat until stable.
