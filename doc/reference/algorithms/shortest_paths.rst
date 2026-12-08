@@ -102,7 +102,7 @@ Simplified Interface
 --------------------
 
 When using the simplified interface, NetworkX picks the algorithm that best
-suits the use-case. The selection is primarly based on the type of query and
+suits the use-case. The selection is primarily based on the type of query and
 the specified method ("unweighted", "dijkstra", or "bellman-ford").
 
 The type of shortest path query depends on whether ``source`` and ``target``
