@@ -981,3 +981,17 @@ class TestJohnsonAlgorithm(WeightedTestBase):
         validate_path(self.XG3, 0, 3, 15, nx.johnson(self.XG3)[0][3])
         validate_path(self.XG4, 0, 2, 4, nx.johnson(self.XG4)[0][2])
         validate_path(self.MXG4, 0, 2, 4, nx.johnson(self.MXG4)[0][2])
+
+
+def test_bellman_ford_callable_weight_hides_edge():
+    G = nx.DiGraph()
+    G.add_edge(0, 1, weight=1)
+    G.add_edge(1, 2, weight=2)
+    G.add_edge(0, 2, weight=5)
+
+    def myweight(u, v, e_attr):
+        return None if (u == 1 and v == 2) else e_attr["weight"]
+
+    pred, dist = nx.bellman_ford_predecessor_and_distance(G, source=0, weight=myweight)
+    assert dist == {0: 0, 1: 1, 2: 5}
+    assert pred[2] == [0]

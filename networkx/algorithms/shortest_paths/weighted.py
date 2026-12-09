@@ -1319,7 +1319,8 @@ def _bellman_ford(
         The weight of an edge is the value returned by the function. The
         function must accept exactly three positional arguments: the two
         endpoints of an edge and the dictionary of edge attributes for
-        that edge. The function must return a number.
+        that edge. The function must return a number or None to indicate
+        a hidden edge.
 
     pred : dict of lists, optional (default=None)
         dict to store a list of predecessors keyed by that node
@@ -1411,7 +1412,8 @@ def _inner_bellman_ford(
         The weight of an edge is the value returned by the function. The
         function must accept exactly three positional arguments: the two
         endpoints of an edge and the dictionary of edge attributes for
-        that edge. The function must return a number.
+        that edge. The function must return a number or None to indicate
+        a hidden edge.
 
     pred : dict of lists
         dict to store a list of predecessors keyed by that node
@@ -1466,7 +1468,10 @@ def _inner_bellman_ford(
         if all(pred_u not in in_q for pred_u in pred[u]):
             dist_u = dist[u]
             for v, e in G_succ[u].items():
-                dist_v = dist_u + weight(u, v, e)
+                w = weight(u, v, e)
+                if w is None:
+                    continue
+                dist_v = dist_u + w
 
                 if dist_v < dist.get(v, inf):
                     # In this conditional branch we are updating the path with v.
