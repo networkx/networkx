@@ -654,7 +654,7 @@ def navigable_small_world_graph(n, p=1, q=1, r=2, dim=2, seed=None):
       -- [1]_
 
     For large ``r``, long-range choices may select only nearest neighbors,
-    so they may not add any edges beyond those already created by ``p``.  
+    so they may not add any edges beyond those already created by ``p``.
 
     Parameters
     ----------
