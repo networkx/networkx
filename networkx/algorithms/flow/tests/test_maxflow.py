@@ -639,10 +639,9 @@ class TestCutoff:
 
 
 def test_minimum_cut_partition_is_sink_reachable():
-    # Graph from gh-5239: two minimum cuts exist. The returned
-    # partition is the one nearest the sink (nodes that can reach t
-    # in the residual network, and their complement), not the one
-    # nearest the source.
+    # Graph from gh-5239: two minimum cuts exist. The returned partition is the
+    # one nearest the sink (nodes that can reach t in the residual network, and
+    # their complement), not the one nearest the source.
     G = nx.DiGraph()
     for u, v, c in [
         (35, 36, 2),
@@ -654,10 +653,8 @@ def test_minimum_cut_partition_is_sink_reachable():
         (46, 47, 1),
     ]:
         G.add_edge(u, v, capacity=c)
-    for flow_func in flow_funcs:
-        cut_value, (source_set, sink_set) = nx.minimum_cut(
-            G, 35, 47, flow_func=flow_func
-        )
+    for f in flow_funcs:
+        cut_value, (source_set, sink_set) = nx.minimum_cut(G, 35, 47, flow_func=f)
         assert cut_value == 1
         assert source_set == {35, 36, 37, 39, 40, 41, 46}
         assert sink_set == {47}

@@ -468,16 +468,14 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     Specific algorithms may store extra data in :samp:`R`.
 
-    The function should support an optional boolean parameter value_only. When
-    True, it can optionally terminate the algorithm as soon as the maximum flow
-    value and the minimum cut can be determined.
+    The function should support an optional boolean parameter ``value_only``.
+    When ``True``, it should terminate the algorithm as soon as the maximum
+    flow value and the minimum cut can be determined. This function always
+    calls the flow function with ``value_only=True``.
 
     The returned partition is determined by reachability to the sink,
-    not from the source. ``minimum_cut`` always calls the flow function
-    with ``value_only=True``. For the default algorithm,
-    :meth:`preflow_push`, that stops after phase 1 with a maximum
-    preflow, in which "reachable from the source" is not in general a
-    minimum cut, while "can reach the sink" is.
+    not from the source. With a maximum preflow, the "reachable from the source"
+    set is not in general a minimum cut while the "can reach the sink" set is.
 
     Examples
     --------
