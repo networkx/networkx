@@ -707,33 +707,35 @@ def maximum_spanning_arborescence(
     # To prevent this from happening while trying to find a spanning arborescence, we
     # tweak the edge weights so that they are all positive and cannot become negative
     # during cycle contractions in the branching algorithm, find the maximum branching,
-    # and then return them to their original values.
+    # and then return the weights to their original values.
     if not G.edges:
-        B = G.copy()
-    else:
-        min_weight = INF
-        max_weight = -INF
-        for _, _, w in G.edges(data=attr, default=default):
-            if w < min_weight:
-                min_weight = w
-            if w > max_weight:
-                max_weight = w
+        if not is_arborescence(G):
+            raise nx.NetworkXException("No maximum spanning arborescence in G.")
+        return G.copy()
 
-        shift = len(G) * (max_weight - min_weight) + 1
+    min_weight = INF
+    max_weight = -INF
+    for _, _, w in G.edges(data=attr, default=default):
+        if w < min_weight:
+            min_weight = w
+        if w > max_weight:
+            max_weight = w
 
-        for _, _, d in G.edges(data=True):
-            d[attr] = (d.get(attr, default) - min_weight) + shift
-        nx._clear_cache(G)
+    shift = len(G) * (max_weight - min_weight) + 1
 
-        B = maximum_branching(G, attr, default, preserve_attrs, partition)
+    for _, _, d in G.edges(data=True):
+        d[attr] = (d.get(attr, default) - min_weight) + shift
+    nx._clear_cache(G)
 
-        for _, _, d in G.edges(data=True):
-            d[attr] = (d.get(attr, default) - shift) + min_weight
-        nx._clear_cache(G)
+    B = maximum_branching(G, attr, default, preserve_attrs, partition)
 
-        for _, _, d in B.edges(data=True):
-            d[attr] = (d.get(attr, default) - shift) + min_weight
-        nx._clear_cache(B)
+    for _, _, d in G.edges(data=True):
+        d[attr] = (d.get(attr, default) - shift) + min_weight
+    nx._clear_cache(G)
+
+    for _, _, d in B.edges(data=True):
+        d[attr] = (d.get(attr, default) - shift) + min_weight
+    nx._clear_cache(B)
 
     if not is_arborescence(B):
         raise nx.NetworkXException("No maximum spanning arborescence in G.")
