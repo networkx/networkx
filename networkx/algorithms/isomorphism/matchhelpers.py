@@ -93,6 +93,74 @@ categorical_edge_match = copyfunc(categorical_node_match, "categorical_edge_matc
 
 
 def categorical_multiedge_match(attr, default):
+    """Returns a comparison function for a categorical edge attribute of multigraphs.
+
+    The value(s) of the attr(s) must be hashable and comparable via the ``==``
+    operator since they are placed into a ``set`` object. If the sets of edge
+    attribute values between a pair of nodes in ``G1`` and ``G2`` are equal,
+    then the constructed function returns ``True``.
+
+    Parameters
+    ----------
+    attr : string | list
+        The name of the categorical edge attribute to compare, or a list of
+        categorical edge attributes to compare.
+    default : value | list
+        When `attr` is a string, the default value for that categorical edge
+        attribute. Otherwise, a list of default values for each edge attribute.
+
+    Returns
+    -------
+    match : function
+        The customized, categorical `edge_match` function.
+
+    Notes
+    -----
+    This helper tests set equality (``==``) of edge attributes between parallel
+    edges, which is intended for isomorphism checks (such as
+    :meth:`~networkx.algorithms.isomorphism.MultiGraphMatcher.is_isomorphic`).
+    For subgraph monomorphism checks on multigraphs
+    (:meth:`~networkx.algorithms.isomorphism.MultiGraphMatcher.subgraph_is_monomorphic`),
+    ``G1`` may have additional parallel edges between matched nodes that are
+    not present in ``G2``. In that case, supply a custom `edge_match` function
+    that checks multiset containment (for example, with
+    :class:`collections.Counter`) so both extra edges and repeated attribute
+    values are handled appropriately.
+
+    Examples
+    --------
+    >>> import networkx.algorithms.isomorphism as iso
+    >>> em = iso.categorical_multiedge_match("size", 1)
+    >>> em = iso.categorical_multiedge_match(["color", "size"], ["red", 2])
+
+    For subgraph monomorphism on a `MultiGraph`, `categorical_multiedge_match`
+    enforces exact attribute set equality rather than containment:
+
+    >>> from collections import Counter
+    >>> import networkx as nx
+    >>> G = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 1})])
+    >>> H = nx.MultiGraph([(0, 1, {"color": 0})])
+    >>> em = iso.categorical_multiedge_match("color", -1)
+    >>> iso.MultiGraphMatcher(G, H, edge_match=em).subgraph_is_monomorphic()
+    False
+
+    Using :class:`collections.Counter` checks multiset containment and accounts
+    for repeated attribute values:
+
+    >>> def multiedge_mono_match(e1, e2):
+    ...     c1 = Counter(d.get("color", -1) for d in e1.values())
+    ...     c2 = Counter(d.get("color", -1) for d in e2.values())
+    ...     return c2 <= c1
+    >>> iso.MultiGraphMatcher(
+    ...     G, H, edge_match=multiedge_mono_match
+    ... ).subgraph_is_monomorphic()
+    True
+    >>> H_dup = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 0})])
+    >>> iso.MultiGraphMatcher(
+    ...     G, H_dup, edge_match=multiedge_mono_match
+    ... ).subgraph_is_monomorphic()
+    False
+    """
     if isinstance(attr, str):
 
         def match(datasets1, datasets2):
@@ -123,9 +191,6 @@ def categorical_multiedge_match(attr, default):
 # Docstrings for categorical functions.
 categorical_node_match.__doc__ = categorical_doc
 categorical_edge_match.__doc__ = categorical_doc.replace("node", "edge")
-tmpdoc = categorical_doc.replace("node", "edge")
-tmpdoc = tmpdoc.replace("categorical_edge_match", "categorical_multiedge_match")
-categorical_multiedge_match.__doc__ = tmpdoc
 
 
 numerical_doc = """
