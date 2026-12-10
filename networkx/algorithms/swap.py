@@ -155,7 +155,10 @@ def double_edge_swap(G, nswap=1, max_tries=100, seed=None):
        Number of double-edge swaps to perform
 
     max_tries : integer (optional)
-       Maximum number of attempts to swap edges
+       Maximum number of attempts to swap edges. Every pass through the loop
+       counts as one attempt, including passes that are rejected because the
+       same source node or the same target node was drawn twice, so it should
+       be set comfortably above ``nswap``.
 
     seed : integer, random_state, or None (default)
         Indicator of random number generation state.
