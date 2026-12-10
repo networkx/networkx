@@ -148,3 +148,61 @@ class TestPajek:
         assert H.nodes["n0"]["role"] == 'a" pwn "admin'
         assert "pwn" not in H.nodes["n0"]
         assert H['ev il"x 7']["n0"][0]["lbl"] == r"c:\path with space"
+
+    def test_parse_pajek_multiple_arcs(self):
+        data = """*Vertices 3
+1 "Node 1" 0.0 0.0 ellipse
+2 "Node 2" 1.0 1.0 ellipse
+3 "Node 3" 2.0 2.0 ellipse
+*Arcs :1 "First Path"
+1 2
+*Arcs :2 "Standard Global Main Path"
+3 1
+"""
+        G = nx.parse_pajek(data)
+        assert G.is_directed()
+        assert sorted(G.nodes()) == ["Node 1", "Node 2", "Node 3"]
+        assert edges_equal(
+            G.edges(), [("Node 1", "Node 2"), ("Node 3", "Node 1")], directed=True
+        )
+
+    def test_parse_pajek_multiple_edges(self):
+        data = """*Vertices 3
+1 "Node 1"
+2 "Node 2"
+3 "Node 3"
+*Edges :1 "Layer 1"
+1 2
+*Edges :2 "Layer 2"
+2 3
+"""
+        G = nx.parse_pajek(data)
+        assert not G.is_directed()
+        assert sorted(G.nodes()) == ["Node 1", "Node 2", "Node 3"]
+        assert edges_equal(G.edges(), [("Node 1", "Node 2"), ("Node 2", "Node 3")])
+
+    def test_parse_pajek_mixed_arcs_and_edges(self):
+        data_edges_first = """*Vertices 3
+1 "A"
+2 "B"
+3 "C"
+*Edges
+2 3
+*Arcs
+1 2
+"""
+        data_arcs_first = """*Vertices 3
+1 "A"
+2 "B"
+3 "C"
+*Arcs
+1 2
+*Edges
+2 3
+"""
+        expected = [("A", "B"), ("B", "C"), ("C", "B")]
+        for data in (data_edges_first, data_arcs_first):
+            G = nx.parse_pajek(data)
+            assert G.is_directed()
+            assert sorted(G.nodes()) == ["A", "B", "C"]
+            assert edges_equal(G.edges(), expected, directed=True)

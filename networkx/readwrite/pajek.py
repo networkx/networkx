@@ -215,12 +215,13 @@ def parse_pajek(lines):
     lines = iter([line.rstrip("\n") for line in lines])
     G = nx.MultiDiGraph()  # are multiedges allowed in Pajek? assume yes
     labels = []  # in the order of the file, needed for matrix
-    while lines:
-        try:
-            l = next(lines)
-        except:  # EOF
-            break
-        if l.lower().startswith("*network"):
+    nodelabels = {}
+    section = None
+    has_arcs = False
+    for l in lines:
+        l_lower = l.lstrip().lower()
+        if l_lower.startswith("*network"):
+            section = None
             try:
                 label, name = l.split(None, 1)
             except ValueError:
@@ -228,7 +229,8 @@ def parse_pajek(lines):
                 pass
             else:
                 G.graph["name"] = name
-        elif l.lower().startswith("*vertices"):
+        elif l_lower.startswith("*vertices"):
+            section = None
             nodelabels = {}
             l, nnodes = l.split()
             for i in range(int(nnodes)):
@@ -249,46 +251,23 @@ def parse_pajek(lines):
                     G.nodes[label].update(
                         {"x": float(x), "y": float(y), "shape": shape}
                     )
-                except:
+                except ValueError:
                     pass
                 extra_attr = zip(splitline[5::2], splitline[6::2])
                 G.nodes[label].update(extra_attr)
-        elif l.lower().startswith("*edges") or l.lower().startswith("*arcs"):
-            if l.lower().startswith("*edge"):
+        elif l_lower.startswith("*edges"):
+            section = "edges"
+            if not has_arcs and G.is_directed():
                 # switch from multidigraph to multigraph
                 G = nx.MultiGraph(G)
-            if l.lower().startswith("*arcs"):
+        elif l_lower.startswith("*arcs"):
+            section = "arcs"
+            has_arcs = True
+            if not G.is_directed():
                 # switch to directed with multiple arcs for each existing edge
                 G = G.to_directed()
-            for l in lines:
-                try:
-                    splitline = [
-                        x.decode("utf-8") for x in shlex.split(str(l).encode("utf-8"))
-                    ]
-                except AttributeError:
-                    splitline = shlex.split(str(l))
-
-                if len(splitline) < 2:
-                    continue
-                ui, vi = splitline[0:2]
-                u = nodelabels.get(ui, ui)
-                v = nodelabels.get(vi, vi)
-                # parse the data attached to this edge and put in a dictionary
-                edge_data = {}
-                try:
-                    # there should always be a single value on the edge?
-                    w = splitline[2:3]
-                    edge_data.update({"weight": float(w[0])})
-                except:
-                    pass
-                    # if there isn't, just assign a 1
-                #                    edge_data.update({'value':1})
-                extra_attr = zip(splitline[3::2], splitline[4::2])
-                edge_data.update(extra_attr)
-                # if G.has_edge(u,v):
-                #     multigraph=True
-                G.add_edge(u, v, **edge_data)
-        elif l.lower().startswith("*matrix"):
+        elif l_lower.startswith("*matrix"):
+            section = None
             G = nx.DiGraph(G)
             adj_list = (
                 (labels[row], labels[col], {"weight": int(data)})
@@ -297,6 +276,32 @@ def parse_pajek(lines):
                 if int(data) != 0
             )
             G.add_edges_from(adj_list)
+        elif section in ("edges", "arcs"):
+            try:
+                splitline = [
+                    x.decode("utf-8") for x in shlex.split(str(l).encode("utf-8"))
+                ]
+            except AttributeError:
+                splitline = shlex.split(str(l))
+
+            if len(splitline) < 2:
+                continue
+            ui, vi = splitline[0:2]
+            u = nodelabels.get(ui, ui)
+            v = nodelabels.get(vi, vi)
+            # parse the data attached to this edge and put in a dictionary
+            edge_data = {}
+            try:
+                # there should always be a single value on the edge?
+                w = splitline[2:3]
+                edge_data.update({"weight": float(w[0])})
+            except (IndexError, ValueError):
+                pass
+            extra_attr = zip(splitline[3::2], splitline[4::2])
+            edge_data.update(extra_attr)
+            G.add_edge(u, v, **edge_data)
+            if section == "edges" and G.is_directed() and u != v:
+                G.add_edge(v, u, **edge_data)
 
     return G
 
