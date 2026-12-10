@@ -469,7 +469,7 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     Specific algorithms may store extra data in :samp:`R`.
 
     The function should support an optional boolean parameter ``value_only``.
-    When ``True``, it should terminate the algorithm as soon as the maximum
+    When ``True``, it can terminate the algorithm as soon as the maximum
     flow value and the minimum cut can be determined. This function always
     calls the flow function with ``value_only=True``.
 
