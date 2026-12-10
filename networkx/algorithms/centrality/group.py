@@ -633,20 +633,20 @@ def group_closeness_centrality(G, S, weight=None):
     """
     if G.is_directed():
         G = G.reverse()  # reverse view
-    closeness = 0  # initialize to 0
+    total_distance = 0  # sum of finite distances from reachable nodes in V - S
+    reachable_count = 0
     V = set(G)  # set of nodes in G
     S = set(S)  # set of nodes in group S
     V_S = V - S  # set of nodes in V but not S
     shortest_path_lengths = nx.multi_source_dijkstra_path_length(G, S, weight=weight)
-    # accumulation
+    # accumulation (only count reachable nodes; unreachable nodes have infinite distance)
     for v in V_S:
-        try:
-            closeness += shortest_path_lengths[v]
-        except KeyError:  # no path exists
-            closeness += 0
-    try:
-        closeness = len(V_S) / closeness
-    except ZeroDivisionError:  # 1 / 0 assumed as 0
+        if v in shortest_path_lengths:
+            total_distance += shortest_path_lengths[v]
+            reachable_count += 1
+    if total_distance > 0 and V_S:
+        closeness = (reachable_count / total_distance) * (reachable_count / len(V_S))
+    else:
         closeness = 0
     return closeness
 

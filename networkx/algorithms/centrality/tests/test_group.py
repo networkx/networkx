@@ -522,6 +522,26 @@ class TestGroupClosenessCentrality:
         with pytest.raises(nx.NodeNotFound):
             nx.group_closeness_centrality(nx.path_graph(5), [6, 7, 8])
 
+    def test_group_closeness_unreachable_nodes_directed_and_disconnected(self):
+        """Unreachable nodes must not be treated as distance 0 (gh-9027)."""
+        # Directed path: singleton group closeness should match closeness_centrality
+        G = nx.path_graph(10, create_using=nx.DiGraph)
+        for u in G:
+            assert nx.group_closeness_centrality(G, [u]) == pytest.approx(
+                nx.closeness_centrality(G, u)
+            )
+        assert nx.group_closeness_centrality(G, [1]) < nx.group_closeness_centrality(
+            G, [9]
+        )
+
+        # Adding isolated nodes must not increase group closeness
+        H = nx.path_graph(4)
+        c_connected = nx.group_closeness_centrality(H, [1, 2])
+        H.add_nodes_from([10, 11])
+        c_with_isolated = nx.group_closeness_centrality(H, [1, 2])
+        assert c_with_isolated < c_connected
+        assert c_with_isolated == pytest.approx((2 / 2) * (2 / 4))
+
 
 class TestGroupDegreeCentrality:
     def test_group_degree_centrality_single_node(self):
