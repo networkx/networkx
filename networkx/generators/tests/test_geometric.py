@@ -1,5 +1,6 @@
 import math
 import random
+from collections import Counter
 from itertools import combinations
 
 import pytest
@@ -248,6 +249,24 @@ class TestNavigableSmallWorldGraph:
         G = nx.navigable_small_world_graph(5, p=1, q=0, dim=1)
         gg = nx.grid_graph([5]).to_directed()
         assert nx.is_isomorphic(G, gg)
+
+    def test_no_selfloops(self):
+        """Long-range contacts are drawn from all nodes, but never from p1."""
+        G = nx.navigable_small_world_graph(3, seed=42)
+        assert list(nx.selfloop_edges(G)) == []
+        assert list(nx.navigable_small_world_graph(1, seed=42).edges()) == []
+
+    def test_long_range_contacts_unbiased(self):
+        """Each of the four corner nodes has the same chance of being drawn."""
+        center = (1, 1)
+        counts = Counter()
+        for seed in range(400):
+            G = nx.navigable_small_world_graph(3, seed=seed)
+            counts.update(
+                v for u, v in G.edges if u == center and u != v and l1dist(u, v) > 1
+            )
+        assert len(counts) == 4
+        assert max(counts.values()) < 2 * min(counts.values())
 
     def test_invalid_diameter_value(self):
         with pytest.raises(nx.NetworkXException, match=".*p must be >= 1"):
