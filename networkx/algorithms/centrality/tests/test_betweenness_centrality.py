@@ -21,6 +21,12 @@ def weighted_G():
 
 
 class TestBetweennessCentrality:
+    def test_weight_function_returning_none_skips_edge(self):
+        G = nx.path_graph(3)
+        hide = lambda u, v, d: None if {u, v} == {1, 2} else 1
+        bc = nx.betweenness_centrality(G, weight=hide, normalized=False)
+        assert bc == {0: 0.0, 1: 0.0, 2: 0.0}
+
     def test_K5(self):
         """Betweenness centrality: K5"""
         G = nx.complete_graph(5)
