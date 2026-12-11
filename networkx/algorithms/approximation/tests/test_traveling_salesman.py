@@ -213,7 +213,6 @@ class TestSimulatedAnnealingTSP(TestBase):
 
     def test_error_on_input_order_mistake(self):
         # see issue #4846 https://github.com/networkx/networkx/issues/4846
-        pytest.raises(TypeError, self.tsp, self.UG, weight="weight")
         pytest.raises(nx.NetworkXError, self.tsp, self.UG, "weight")
 
     def test_not_complete_graph(self):
@@ -1012,3 +1011,23 @@ def test_directed_tsp_impossible():
     G.add_weighted_edges_from(edges)
 
     pytest.raises(nx.NetworkXError, nx_app.traveling_salesman_problem, G)
+
+
+def test_tsp_metaheuristic_default_init_cycle():
+    G = nx.complete_graph(10)
+    nodes_tsp = [0, 3, 6, 9]
+
+    for method in (
+        nx_app.simulated_annealing_tsp,
+        nx_app.threshold_accepting_tsp,
+    ):
+        cycle = method(G, seed=42)
+        assert len(cycle) == len(G) + 1
+        assert cycle[0] == cycle[-1]
+        assert set(cycle) == set(G)
+
+        tour = nx_app.traveling_salesman_problem(
+            G, nodes=nodes_tsp, method=method, seed=42
+        )
+        assert tour[0] == tour[-1]
+        assert set(nodes_tsp).issubset(tour)
