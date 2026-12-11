@@ -141,6 +141,14 @@ def test_double_edge_max_tries():
         G = nx.double_edge_swap(nx.complete_graph(4), nswap=1, max_tries=5)
 
 
+def test_double_edge_swap_parallel_self_loops():
+    # A multigraph whose only edges are parallel self-loops has no valid swap,
+    # so every attempt is rejected and the attempt limit must be enforced.
+    graph = nx.configuration_model([4, 0, 0, 0], seed=1)
+    with pytest.raises(nx.NetworkXAlgorithmError, match="Maximum number of swap"):
+        nx.double_edge_swap(graph, nswap=1, max_tries=5, seed=1)
+
+
 def test_connected_double_edge_swap_small():
     with pytest.raises(nx.NetworkXError):
         G = nx.connected_double_edge_swap(nx.path_graph(3))

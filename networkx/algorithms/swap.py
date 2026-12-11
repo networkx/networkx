@@ -155,7 +155,10 @@ def double_edge_swap(G, nswap=1, max_tries=100, seed=None):
        Number of double-edge swaps to perform
 
     max_tries : integer (optional)
-       Maximum number of attempts to swap edges
+       Maximum number of attempts to swap edges. Every pass through the loop
+       counts as one attempt, including passes that are rejected because the
+       same source node or the same target node was drawn twice, so it should
+       be set comfortably above ``nswap``.
 
     seed : integer, random_state, or None (default)
         Indicator of random number generation state.
@@ -201,6 +204,13 @@ def double_edge_swap(G, nswap=1, max_tries=100, seed=None):
     cdf = nx.utils.cumulative_distribution(degrees)  # cdf of degree
     discrete_sequence = nx.utils.discrete_sequence
     while swapcount < nswap:
+        if n >= max_tries:
+            e = (
+                f"Maximum number of swap attempts ({n}) exceeded "
+                f"before desired swaps achieved ({nswap})."
+            )
+            raise nx.NetworkXAlgorithmError(e)
+        n += 1
         #        if random.random() < 0.5: continue # trick to avoid periodicities?
         # pick two random edges without creating edge list
         # choose source node indices from discrete distribution
@@ -221,13 +231,6 @@ def double_edge_swap(G, nswap=1, max_tries=100, seed=None):
             G.remove_edge(u, v)
             G.remove_edge(x, y)
             swapcount += 1
-        if n >= max_tries:
-            e = (
-                f"Maximum number of swap attempts ({n}) exceeded "
-                f"before desired swaps achieved ({nswap})."
-            )
-            raise nx.NetworkXAlgorithmError(e)
-        n += 1
     return G
 
 
