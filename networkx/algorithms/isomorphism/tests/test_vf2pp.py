@@ -3,7 +3,17 @@ import itertools as it
 import pytest
 
 import networkx as nx
-from networkx import vf2pp_all_isomorphisms, vf2pp_is_isomorphic, vf2pp_isomorphism
+from networkx import (
+    vf2pp_all_isomorphisms,
+    vf2pp_all_monomorphisms,
+    vf2pp_all_subgraph_isomorphisms,
+    vf2pp_is_isomorphic,
+    vf2pp_is_monomorphic,
+    vf2pp_isomorphism,
+    vf2pp_monomorphism,
+    vf2pp_subgraph_is_isomorphic,
+    vf2pp_subgraph_isomorphism,
+)
 
 labels_same = ["blue"]
 
@@ -122,7 +132,11 @@ class TestAllGraphTypesEdgeCases:
     def test_both_graphs_empty(self, graph_type):
         G = graph_type()
         H = graph_type()
-        assert vf2pp_isomorphism(G, H) is None
+        # Two empty graphs are isomorphic via the empty mapping, matching
+        # the behaviour of the VF2 and ISMAGS matchers.
+        assert vf2pp_isomorphism(G, H) == {}
+        assert vf2pp_is_isomorphic(G, H)
+        assert list(vf2pp_all_isomorphisms(G, H)) == [{}]
 
         G.add_node(0)
 
@@ -131,6 +145,28 @@ class TestAllGraphTypesEdgeCases:
 
         H.add_node(0)
         assert vf2pp_isomorphism(G, H) == {0: 0}
+
+    @pytest.mark.parametrize("graph_type", graph_classes)
+    def test_empty_smaller_graph(self, graph_type):
+        # The empty graph is an induced subgraph (and a monomorphic image)
+        # of every graph, via the empty mapping.
+        FG = graph_type([(0, 1)])
+        SG = graph_type()
+        assert not vf2pp_is_isomorphic(FG, SG)
+        assert vf2pp_subgraph_is_isomorphic(FG, SG)
+        assert vf2pp_subgraph_isomorphism(FG, SG) == {}
+        assert list(vf2pp_all_subgraph_isomorphisms(FG, SG)) == [{}]
+        assert vf2pp_is_monomorphic(FG, SG)
+        assert vf2pp_monomorphism(FG, SG) == {}
+        assert list(vf2pp_all_monomorphisms(FG, SG)) == [{}]
+
+        # A nonempty graph cannot be found in an empty graph.
+        assert not vf2pp_subgraph_is_isomorphic(SG, FG)
+        assert vf2pp_subgraph_isomorphism(SG, FG) is None
+        assert list(vf2pp_all_subgraph_isomorphisms(SG, FG)) == []
+        assert not vf2pp_is_monomorphic(SG, FG)
+        assert vf2pp_monomorphism(SG, FG) is None
+        assert list(vf2pp_all_monomorphisms(SG, FG)) == []
 
     @pytest.mark.parametrize("graph_type", graph_classes)
     def test_first_graph_empty(self, graph_type):
