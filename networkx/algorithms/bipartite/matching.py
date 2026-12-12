@@ -321,104 +321,24 @@ def eppstein_matching(G, top_nodes=None):
             recurse(v)
 
 
-def _is_connected_by_alternating_path(G, v, matched_edges, unmatched_edges, targets):
-    """Returns True if and only if the vertex `v` is connected to one of
-    the target vertices by an alternating path in `G`.
-
-    An *alternating path* is a path in which every other edge is in the
-    specified maximum matching (and the remaining edges in the path are not in
-    the matching). An alternating path may have matched edges in the even
-    positions or in the odd positions, as long as the edges alternate between
-    'matched' and 'unmatched'.
-
-    `G` is an undirected bipartite NetworkX graph.
-
-    `v` is a vertex in `G`.
-
-    `matched_edges` is a set of edges present in a maximum matching in `G`.
-
-    `unmatched_edges` is a set of edges not present in a maximum
-    matching in `G`.
-
-    `targets` is a set of vertices.
-
-    """
-
-    def _alternating_dfs(u, along_matched=True):
-        """Returns True if and only if `u` is connected to one of the
-        targets by an alternating path.
-
-        `u` is a vertex in the graph `G`.
-
-        If `along_matched` is True, this step of the depth-first search
-        will continue only through edges in the given matching. Otherwise, it
-        will continue only through edges *not* in the given matching.
-
-        """
-        visited = set()
-        # Follow matched edges when depth is even,
-        # and follow unmatched edges when depth is odd.
-        initial_depth = 0 if along_matched else 1
-        stack = [(u, iter(G[u]), initial_depth)]
-        while stack:
-            parent, children, depth = stack[-1]
-            valid_edges = matched_edges if depth % 2 else unmatched_edges
-            try:
-                child = next(children)
-                if child not in visited:
-                    if (parent, child) in valid_edges or (child, parent) in valid_edges:
-                        if child in targets:
-                            return True
-                        visited.add(child)
-                        stack.append((child, iter(G[child]), depth + 1))
-            except StopIteration:
-                stack.pop()
-        return False
-
-    # Check for alternating paths starting with edges in the matching, then
-    # check for alternating paths starting with edges not in the
-    # matching.
-    return _alternating_dfs(v, along_matched=True) or _alternating_dfs(
-        v, along_matched=False
-    )
-
-
 def _connected_by_alternating_paths(G, matching, targets):
-    """Returns the set of vertices that are connected to one of the target
-    vertices by an alternating path in `G` or are themselves a target.
-
-    An *alternating path* is a path in which every other edge is in the
-    specified maximum matching (and the remaining edges in the path are not in
-    the matching). An alternating path may have matched edges in the even
-    positions or in the odd positions, as long as the edges alternate between
-    'matched' and 'unmatched'.
-
-    `G` is an undirected bipartite NetworkX graph.
-
-    `matching` is a dictionary representing a maximum matching in `G`, as
-    returned by, for example, :func:`maximum_matching`.
-
-    `targets` is a set of vertices.
-
-    """
-    # Get the set of matched edges and the set of unmatched edges. Only include
-    # one version of each undirected edge (for example, include edge (1, 2) but
-    # not edge (2, 1)). Using frozensets as an intermediary step we do not
-    # require nodes to be orderable.
-    edge_sets = {frozenset((u, v)) for u, v in matching.items()}
-    matched_edges = {tuple(edge) for edge in edge_sets}
-    unmatched_edges = {
-        (u, v) for (u, v) in G.edges() if frozenset((u, v)) not in edge_sets
-    }
-
-    return {
-        v
-        for v in G
-        if v in targets
-        or _is_connected_by_alternating_path(
-            G, v, matched_edges, unmatched_edges, targets
-        )
-    }
+    """Find vertices reachable from unmatched left vertices by alternating paths."""
+    reachable = set(targets)
+    pending = list(targets)
+    while pending:
+        left = pending.pop()
+        for right in G[left]:
+            # A matched left vertex was reached through its partner, so
+            # that edge is already covered by the membership check.
+            if right in reachable:
+                continue
+            reachable.add(right)
+            if right in matching:
+                partner = matching[right]
+                if partner not in reachable:
+                    reachable.add(partner)
+                    pending.append(partner)
+    return reachable
 
 
 @nx._dispatchable

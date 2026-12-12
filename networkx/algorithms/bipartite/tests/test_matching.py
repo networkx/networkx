@@ -321,3 +321,9 @@ class TestMinimumWeightFullMatching:
         G.add_edge(1, 3, mass=2)
         matching = minimum_weight_full_matching(G, weight="mass")
         assert matching == {0: 3, 1: 2, 2: 1, 3: 0}
+
+
+def test_vertex_cover_separate_alternating_components():
+    graph = nx.Graph([(0, "a"), (1, "a"), (1, "b"), (2, "b"), (3, "c")])
+    matching = {0: "a", "a": 0, 1: "b", "b": 1, 3: "c", "c": 3}
+    assert to_vertex_cover(graph, matching, top_nodes={0, 1, 2, 3}) == {"a", "b", 3}
