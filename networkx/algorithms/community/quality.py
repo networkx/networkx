@@ -955,8 +955,8 @@ def partition_quality(G, partition):
     intra-community edges plus inter-community non-edges divided by the total
     number of potential edges.
 
-    This algorithm has complexity $O(C^2 + L)$ where C is the number of
-    communities and L is the number of links.
+    This algorithm takes $O(N + L + C)$ time, where N is the number of
+    nodes, L is the number of links, and C is the number of communities.
 
     Parameters
     ----------
