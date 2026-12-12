@@ -91,14 +91,22 @@ def maximal_independent_set(G, nodes=None, seed=None):
     -----
     This algorithm does not solve the maximum independent set problem.
 
+    Nodes with self-loops are never included in the independent set, since
+    the subgraph induced by such a node contains an edge.
+
     See Also
     --------
     :func:`~networkx.algorithms.approximation.clique.maximum_independent_set` :
         Algorithm for approximating the maximum independent set, i.e. a
         maximal independent set of maximum cardinality.
     """
+    # A node with a self-loop can never be part of an independent set, as
+    # the induced subgraph would contain the self-loop edge.
+    candidates = {n for n in G if n not in G.adj[n]}
     if not nodes:
-        nodes = {seed.choice(list(G))}
+        if not candidates:
+            return set()
+        nodes = {seed.choice([n for n in G if n in candidates])}
     else:
         nodes = set(nodes)
     if not nodes.issubset(G):
@@ -107,7 +115,7 @@ def maximal_independent_set(G, nodes=None, seed=None):
     if set.intersection(neighbors, nodes):
         raise nx.NetworkXUnfeasible(f"{nodes} is not an independent set of G")
     indep_nodes = set(nodes)
-    available_nodes = set(G.nodes()).difference(neighbors.union(nodes))
+    available_nodes = candidates.difference(neighbors.union(nodes))
     while available_nodes:
         node = seed.choice(list(available_nodes))
         indep_nodes.add(node)
