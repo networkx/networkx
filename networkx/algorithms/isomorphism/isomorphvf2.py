@@ -415,6 +415,16 @@ class GraphMatcher:
     def subgraph_is_monomorphic(self):
         """Returns `True` if a subgraph of ``G1`` is monomorphic to ``G2``.
 
+        Notes
+        -----
+        For multigraphs, built-in multiedge match helpers such as
+        :func:`~networkx.algorithms.isomorphism.categorical_multiedge_match`
+        check equality of all parallel edge attributes between a pair of nodes,
+        which is intended for isomorphism checks. When testing subgraph
+        monomorphism where ``G1`` may contain extra parallel edges not in
+        ``G2``, provide a custom `edge_match` function that checks multiset
+        containment (e.g., using :class:`collections.Counter`).
+
         Examples
         --------
         When creating the `GraphMatcher`, the order of the arguments is important.
@@ -432,6 +442,21 @@ class GraphMatcher:
 
         >>> isomatcher = nx.isomorphism.GraphMatcher(H, G)
         >>> isomatcher.subgraph_is_monomorphic()
+        True
+
+        For a `MultiGraph` with edge attributes, define a multiset-containment
+        `edge_match` function using :class:`collections.Counter`:
+
+        >>> from collections import Counter
+        >>> MG = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 1})])
+        >>> MH = nx.MultiGraph([(0, 1, {"color": 0})])
+        >>> def multiedge_mono_match(e1, e2):
+        ...     c1 = Counter(d.get("color", -1) for d in e1.values())
+        ...     c2 = Counter(d.get("color", -1) for d in e2.values())
+        ...     return c2 <= c1
+        >>> nx.isomorphism.MultiGraphMatcher(
+        ...     MG, MH, edge_match=multiedge_mono_match
+        ... ).subgraph_is_monomorphic()
         True
         """
         try:
