@@ -745,3 +745,9 @@ def test_map_equation_ground_truth_matches_cpp(case):
     Skipped when the `infomap` package is missing, so an unavailable or changed
     upstream stops guarding against drift rather than failing the suite."""
     assert _cpp_codelength(case) == pytest.approx(case.codelength, abs=1e-9)
+
+
+def test_directed_partition_with_unequal_groups():
+    graph = nx.path_graph(6, create_using=nx.DiGraph)
+    groups = [{0}, {1, 2}, {3, 4, 5}]
+    assert partition_quality(graph, groups) == (3 / 5, 23 / 30)
