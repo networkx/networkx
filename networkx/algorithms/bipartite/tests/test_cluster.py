@@ -138,3 +138,9 @@ class TestButterflies:
     def test_directed_raises(self):
         with pytest.raises(nx.NetworkXNotImplemented):
             bipartite.butterflies(nx.DiGraph([(0, 1), (1, 2)]))
+
+
+def test_robins_alexander_parallel_edges():
+    graph = nx.MultiGraph(nx.cycle_graph(4))
+    graph.add_edge(0, 1)
+    assert bipartite.robins_alexander_clustering(graph) == 1

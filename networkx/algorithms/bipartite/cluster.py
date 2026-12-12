@@ -428,11 +428,15 @@ def butterflies(G, nodes=None):
 
 
 def _threepaths(G):
+    # In a bipartite graph the two endpoints of a middle edge have no
+    # common neighbors. Count choices of one other neighbor on each side.
+    if not G.is_directed() and nx.is_bipartite(G):
+        degrees = {v: len(G[v]) for v in G}
+        return sum((degrees[u] - 1) * (degrees[v] - 1) for u in G for v in G[u]) / 2
+
     paths = 0
     for v in G:
         for u in G[v]:
             for w in set(G[u]) - {v}:
                 paths += len(set(G[w]) - {v, u})
-    # Divide by two because we count each three path twice
-    # one for each possible starting point
     return paths / 2
