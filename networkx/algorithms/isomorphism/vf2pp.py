@@ -457,12 +457,20 @@ def vf2pp_all_monomorphisms(FG, SG, node_label=None, default_label=None):
 
 def _all_morphisms(FG, SG, node_label, default_label, PT):
     N1, N2 = len(SG), len(FG)
-    if N1 == 0 or N2 == 0:
-        return False
 
     directed = SG.is_directed()
     if directed != FG.is_directed():
         raise nx.NetworkXError("SG and FG must have the same directedness")
+
+    if N1 == 0:
+        # The empty graph is isomorphic to itself and is an induced
+        # subgraph (and monomorphic image) of every graph, in each case
+        # via the empty mapping. This matches VF2 and ISMAGS.
+        if PT != "ISO" or N2 == 0:
+            yield {}
+        return
+    if N2 == 0:
+        return
 
     if directed:
         find_candidates = _find_candidates_Di
