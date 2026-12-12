@@ -892,3 +892,14 @@ def test_colliders(edgelist, expected):
     G = nx.DiGraph(edgelist)
     colliders = set(nx.dag.colliders(G))
     assert colliders == expected
+
+
+def test_root_to_leaf_paths_preserve_leaf_order():
+    graph = nx.DiGraph()
+    graph.add_nodes_from(["root", "b", "a", "isolated"])
+    graph.add_edges_from([("root", "a"), ("root", "b")])
+    assert list(nx.dag.root_to_leaf_paths(graph)) == [
+        ["root", "b"],
+        ["root", "a"],
+        ["isolated"],
+    ]

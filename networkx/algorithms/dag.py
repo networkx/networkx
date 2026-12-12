@@ -7,7 +7,7 @@ to the user to check for that.
 
 import heapq
 from collections import deque
-from itertools import combinations, product
+from itertools import combinations
 from math import gcd
 
 import networkx as nx
@@ -1239,10 +1239,22 @@ def root_to_leaf_paths(G):
 
     """
     roots = (v for v, d in G.in_degree() if d == 0)
-    leaves = (v for v, d in G.out_degree() if d == 0)
+    leaf_order = {v: i for i, (v, d) in enumerate(G.out_degree()) if d == 0}
 
-    for root, leaf in product(roots, leaves):
-        yield from nx.all_simple_paths(G, root, leaf)
+    if len(leaf_order) == 1:
+        leaf = next(iter(leaf_order))
+        for root in roots:
+            yield from nx.all_simple_paths(G, root, leaf)
+        return
+
+    for root in roots:
+        if root in leaf_order:
+            yield [root]
+            continue
+        # Keep the original leaf order without searching unrelated components.
+        leaves = (v for v in nx.descendants(G, root) if v in leaf_order)
+        for leaf in sorted(leaves, key=leaf_order.__getitem__):
+            yield from nx.all_simple_paths(G, root, leaf)
 
 
 @not_implemented_for("multigraph")
