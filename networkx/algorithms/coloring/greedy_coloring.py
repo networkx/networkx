@@ -2,6 +2,7 @@
 Greedy graph coloring using various strategies.
 """
 
+import heapq
 import itertools
 from collections import defaultdict, deque
 
@@ -248,6 +249,25 @@ def strategy_saturation_largest_first(G, colors):
         yield node
 
 
+def _saturation_order(G, colors):
+    """DSATUR when greedy_color assigns exactly one color between yields."""
+    order = {v: i for i, v in enumerate(G)}
+    degrees = dict(G.degree())
+    seen = {v: set() for v in G}
+    queue = [(0, -degrees[v], order[v], v) for v in G]
+    heapq.heapify(queue)
+    while queue:
+        saturation, _, _, node = heapq.heappop(queue)
+        if node in colors or -saturation != len(seen[node]):
+            continue
+        yield node
+        color = colors[node]
+        for v in G[node]:
+            if v not in colors and color not in seen[v]:
+                seen[v].add(color)
+                heapq.heappush(queue, (-len(seen[v]), -degrees[v], order[v], v))
+
+
 #: Dictionary mapping name of a strategy as a string to the strategy function.
 STRATEGIES = {
     "largest_first": strategy_largest_first,
@@ -360,7 +380,10 @@ def greedy_color(G, strategy="largest_first", interchange=False):
             msg = "interchange cannot be used with saturation_largest_first"
             raise nx.NetworkXPointlessConcept(msg)
     colors = {}
-    nodes = strategy(G, colors)
+    if strategy is strategy_saturation_largest_first:
+        nodes = _saturation_order(G, colors)
+    else:
+        nodes = strategy(G, colors)
     if interchange:
         return _greedy_coloring_with_interchange(G, nodes)
     for u in nodes:

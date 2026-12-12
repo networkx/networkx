@@ -861,3 +861,13 @@ def make_params_from_graph(G, F):
     H = nx.algorithms.coloring.equitable_coloring.make_H_from_C_N(C, N)
 
     return {"N": N, "F": F, "C": C, "H": H, "L": L}
+
+
+def test_dsatur_ties_follow_insertion_order():
+    graph = nx.Graph([(1, "a"), ("a", 2), (2, "b"), ("b", 1)])
+    assert list(nx.coloring.greedy_color(graph, "DSATUR").items()) == [
+        (1, 0),
+        ("a", 1),
+        (2, 0),
+        ("b", 1),
+    ]
