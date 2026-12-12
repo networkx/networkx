@@ -106,7 +106,11 @@ def _node_redundancy(G, v):
 
     """
     n = len(G[v])
-    overlap = sum(
-        1 for (u, w) in combinations(G[v], 2) if (set(G[u]) & set(G[w])) - {v}
-    )
+    overlap = 0
+    neighborhoods = [G[u] for u in G[v]]
+    for smaller, larger in combinations(neighborhoods, 2):
+        if len(smaller) > len(larger):
+            smaller, larger = larger, smaller
+        if any(node != v and node in larger for node in smaller):
+            overlap += 1
     return (2 * overlap) / (n * (n - 1))

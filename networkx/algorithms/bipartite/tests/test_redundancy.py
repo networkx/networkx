@@ -33,3 +33,9 @@ def test_not_enough_neighbors():
     with pytest.raises(NetworkXError):
         G = complete_bipartite_graph(1, 2)
         node_redundancy(G)
+
+
+def test_only_one_pair_has_another_neighbor():
+    graph = complete_bipartite_graph(2, 3)
+    graph.remove_edge(1, 4)
+    assert node_redundancy(graph, [0]) == {0: 1 / 3}
