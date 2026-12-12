@@ -16,10 +16,11 @@ def test_categorical_node_match():
 def test_categorical_multiedge_match():
     em = iso.categorical_multiedge_match("color", -1)
 
-    e_01 = {0: {"color": 0}, 1: {"color": 1}}
-    e_10 = {0: {"color": 1}, 1: {"color": 0}}
-    e_00 = {0: {"color": 0}, 1: {"color": 0}}
-    e_0 = {0: {"color": 0}}
+    color0, color1 = {"color": 0}, {"color": 1}
+    e_01 = {0: color0, 1: color1}
+    e_10 = {0: color1, 1: color0}
+    e_00 = {0: color0, 1: color0}
+    e_0 = {0: color0}
     e_default = {0: {}}
     e_neg1 = {0: {"color": -1}}
 
@@ -39,10 +40,12 @@ def test_categorical_multiedge_match():
     em_multi = iso.categorical_multiedge_match(["color", "weight"], [-1, 0])
     em_scalar_default = iso.categorical_multiedge_match(["color", "weight"], None)
 
-    m1 = {0: {"color": 0, "weight": 1}, 1: {"color": 1, "weight": 2}}
-    m2 = {0: {"color": 1, "weight": 2}, 1: {"color": 0, "weight": 1}}
-    m_dup = {0: {"color": 0, "weight": 1}, 1: {"color": 0, "weight": 1}}
-    m_sub = {0: {"color": 0, "weight": 1}}
+    c0_w1 = {"color": 0, "weight": 1}
+    c1_w2 = {"color": 1, "weight": 2}
+    m1 = {0: c0_w1, 1: c1_w2}
+    m2 = {0: c1_w2, 1: c0_w1}
+    m_dup = {0: c0_w1, 1: c0_w1}
+    m_sub = {0: c0_w1}
 
     assert em_multi(m1, m2)
     assert not em_multi(m1, m_dup)
@@ -66,13 +69,12 @@ def test_categorical_multiedge_match_isomorphism_and_monomorphism(
     """
     em = iso.categorical_multiedge_match("color", -1)
 
-    G_01 = graph_cls([(0, 1, {"color": 0}), (0, 1, {"color": 1})])
-    G_10 = graph_cls([(0, 1, {"color": 1}), (0, 1, {"color": 0})])
-    G_00 = graph_cls([(0, 1, {"color": 0}), (0, 1, {"color": 0})])
-    H_0 = graph_cls([(0, 1, {"color": 0})])
-    G_001 = graph_cls(
-        [(0, 1, {"color": 0}), (0, 1, {"color": 0}), (0, 1, {"color": 1})]
-    )
+    color0, color1 = {"color": 0}, {"color": 1}
+    G_01 = graph_cls([(0, 1, color0), (0, 1, color1)])
+    G_10 = graph_cls([(0, 1, color1), (0, 1, color0)])
+    G_00 = graph_cls([(0, 1, color0), (0, 1, color0)])
+    H_0 = graph_cls([(0, 1, color0)])
+    G_001 = graph_cls([(0, 1, color0), (0, 1, color0), (0, 1, color1)])
 
     # Isomorphism: same number of parallel edges (2), matching vs non-matching sets.
     # Guard against changing categorical_multiedge_match from == to >=.
@@ -82,32 +84,24 @@ def test_categorical_multiedge_match_isomorphism_and_monomorphism(
 
     # Multi-attribute isomorphism regression guard
     em_multi = iso.categorical_multiedge_match(["color", "weight"], [-1, 0])
-    Gm_01 = graph_cls(
-        [(0, 1, {"color": 0, "weight": 1}), (0, 1, {"color": 1, "weight": 1})]
-    )
-    Gm_00 = graph_cls(
-        [(0, 1, {"color": 0, "weight": 1}), (0, 1, {"color": 0, "weight": 1})]
-    )
+    c0_w1 = {"color": 0, "weight": 1}
+    c1_w1 = {"color": 1, "weight": 1}
+    Gm_01 = graph_cls([(0, 1, c0_w1), (0, 1, c1_w1)])
+    Gm_00 = graph_cls([(0, 1, c0_w1), (0, 1, c0_w1)])
     assert not matcher_cls(Gm_01, Gm_00, edge_match=em_multi).is_isomorphic()
 
     # Subgraph monomorphism with categorical_multiedge_match uses == (gh-7758)
     assert not matcher_cls(G_01, H_0, edge_match=em).subgraph_is_monomorphic()
 
     # Custom Counter-based edge_match handles multiset containment (including repeats)
-    def multiedge_mono_match(e1, e2):
+    def mono_match(e1, e2):
         c1 = Counter(d.get("color", -1) for d in e1.values())
         c2 = Counter(d.get("color", -1) for d in e2.values())
         return c2 <= c1
 
-    assert matcher_cls(
-        G_01, H_0, edge_match=multiedge_mono_match
-    ).subgraph_is_monomorphic()
-    assert not matcher_cls(
-        G_01, G_00, edge_match=multiedge_mono_match
-    ).subgraph_is_monomorphic()
-    assert matcher_cls(
-        G_001, G_00, edge_match=multiedge_mono_match
-    ).subgraph_is_monomorphic()
+    assert matcher_cls(G_01, H_0, edge_match=mono_match).subgraph_is_monomorphic()
+    assert not matcher_cls(G_01, G_00, edge_match=mono_match).subgraph_is_monomorphic()
+    assert matcher_cls(G_001, G_00, edge_match=mono_match).subgraph_is_monomorphic()
 
 
 def test_generic_multiedge_match():
