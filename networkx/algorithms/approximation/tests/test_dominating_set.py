@@ -92,3 +92,16 @@ class TestMinWeightDominatingSet:
         graph = nx.Graph()  # empty Networkx graph
         with pytest.raises(ValueError, match="Expected non-empty NetworkX graph!"):
             min_edge_dominating_set(graph)
+
+
+def test_weighted_dominating_set_ties_and_isolates():
+    graph = nx.Graph([(1, "a"), ("a", 2)])
+    graph.add_node("isolated")
+    graph.nodes["a"]["weight"] = 10
+    assert min_weighted_dominating_set(graph, "weight") == {1, 2, "isolated"}
+
+
+def test_unordered_weights_preserve_node_order():
+    graph = nx.path_graph(6)
+    nx.set_node_attributes(graph, float("nan"), "weight")
+    assert min_weighted_dominating_set(graph, "weight") == {0, 1, 2, 3, 4}

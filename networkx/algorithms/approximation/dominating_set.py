@@ -11,6 +11,8 @@ incident to an endpoint of at least one edge in *F*.
 
 """
 
+import heapq
+
 import networkx as nx
 
 from ...utils import not_implemented_for
@@ -63,8 +65,8 @@ def min_weighted_dominating_set(G, weight=None):
     node in the graph and `w(V^*)` denotes the sum of the weights of
     each node in the minimum weight dominating set for the graph.
 
-    This implementation of the algorithm runs in $O(m)$ time, where $m$
-    is the number of edges in the graph.
+    For finite weights the algorithm takes $O((n + m) \log n)$ time for $n$
+    vertices and $m$ edges.
 
     References
     ----------
@@ -80,40 +82,39 @@ def min_weighted_dominating_set(G, weight=None):
     # This is the dominating set that will eventually be returned.
     dom_set = set()
 
-    def _cost(node_and_neighborhood):
-        """Returns the cost-effectiveness of greedily choosing the given
-        node.
-
-        `node_and_neighborhood` is a two-tuple comprising a node and its
-        closed neighborhood.
-
-        """
-        v, neighborhood = node_and_neighborhood
-        # Use the intersection with uncovered nodes, not just the
-        # difference with the dominating set.  A node's neighbors may
-        # already be dominated (covered by an adjacent dom_set member)
-        # without being in dom_set themselves.  See #8523.
-        uncovered = len(neighborhood & uncovered_nodes)
-        if uncovered == 0:
-            return float("inf")
-        return G.nodes[v].get(weight, 1) / uncovered
-
-    # A set of all nodes not yet covered by the dominating set.
-    uncovered_nodes = set(G)
-    # A dict mapping each node to its closed neighborhood.
+    # A newly covered vertex changes the score only of its closed neighbors.
     neighborhoods = {v: {v} | set(G[v]) for v in G}
+    counts = {v: len(neighbors) for v, neighbors in neighborhoods.items()}
+    order = {v: i for i, v in enumerate(G)}
+    uncovered = set(G)
 
-    # Continue until all nodes are adjacent to some node in the
-    # dominating set.
-    while uncovered_nodes:
-        # Find the most cost-effective node to add, along with its
-        # closed neighborhood.
-        dom_node, min_set = min(neighborhoods.items(), key=_cost)
-        # Add the node to the dominating set and reduce the
-        # remaining set of nodes to cover.
-        dom_set.add(dom_node)
-        del neighborhoods[dom_node]
-        uncovered_nodes -= min_set
+    def cost(v):
+        return G.nodes[v].get(weight, 1) / counts[v] if counts[v] else float("inf")
+
+    # NaNs are unordered and infinite weights can tie with exhausted nodes.
+    # Use the original insertion-order minimum for those cases.
+    queue = [(cost(v), order[v], counts[v], v) for v in G]
+    use_heap = all(-float("inf") < item[0] < float("inf") for item in queue)
+    if use_heap:
+        heapq.heapify(queue)
+    while uncovered:
+        if use_heap:
+            _, _, count, node = heapq.heappop(queue)
+            if node in dom_set or count != counts[node]:
+                continue
+        else:
+            node = min((v for v in G if v not in dom_set), key=cost)
+        dom_set.add(node)
+        newly_covered = neighborhoods[node] & uncovered
+        uncovered -= newly_covered
+        changed = set()
+        for u in newly_covered:
+            for v in neighborhoods[u]:
+                counts[v] -= 1
+                changed.add(v)
+        for v in changed:
+            if use_heap and counts[v] and v not in dom_set:
+                heapq.heappush(queue, (cost(v), order[v], counts[v], v))
 
     return dom_set
 
