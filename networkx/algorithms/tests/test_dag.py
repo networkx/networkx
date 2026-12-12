@@ -892,3 +892,8 @@ def test_colliders(edgelist, expected):
     G = nx.DiGraph(edgelist)
     colliders = set(nx.dag.colliders(G))
     assert colliders == expected
+
+
+def test_reduction_with_shared_single_successor():
+    graph = nx.DiGraph([(0, 1), (0, 2), (1, 2), (3, 1), (4, 1)])
+    assert set(nx.transitive_reduction(graph).edges) == {(0, 1), (1, 2), (3, 1), (4, 1)}

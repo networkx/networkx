@@ -994,14 +994,16 @@ def transitive_reduction(G):
     check_count = dict(G.in_degree)
     for u in G:
         u_nbrs = set(G[u])
+        multiple = len(u_nbrs) > 1
         for v in G[u]:
-            if v in u_nbrs:
+            # A single successor cannot be reached through another successor.
+            if multiple and v in u_nbrs:
                 if v not in descendants:
                     descendants[v] = {y for x, y in nx.dfs_edges(G, v)}
                 u_nbrs -= descendants[v]
             check_count[v] -= 1
             if check_count[v] == 0:
-                del descendants[v]
+                descendants.pop(v, None)
         TR.add_edges_from((u, v) for v in u_nbrs)
     return TR
 
