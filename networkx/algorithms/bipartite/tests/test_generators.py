@@ -405,3 +405,10 @@ class TestGeneratorsBipartite:
         G = nx.complete_bipartite_graph(n, m)
         ans = "Graph named 'complete_bipartite_graph(4, 3)' with 7 nodes and 12 edges"
         assert str(G) == ans
+
+
+def test_preferential_attachment_seeded_simple_graph():
+    graph = preferential_attachment_graph(
+        [4, 2, 3, 0, 1], 0.4, seed=11, create_using=nx.Graph
+    )
+    assert list(graph.edges) == [(0, 5), (0, 6), (1, 5), (1, 7), (2, 8), (2, 9), (4, 8)]

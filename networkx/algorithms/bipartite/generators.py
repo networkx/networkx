@@ -4,7 +4,6 @@ Generators and functions for bipartite graphs.
 
 import math
 import numbers
-from functools import reduce
 
 import networkx as nx
 from networkx.utils import nodes_or_number, py_random_state
@@ -416,24 +415,36 @@ def preferential_attachment_graph(aseq, p, create_using=None, seed=None):
 
     naseq = len(aseq)
     G = _add_nodes_with_bipartite_label(G, naseq, 0)
-    vv = [[v] * aseq[v] for v in range(naseq)]
-    while vv:
-        while vv[0]:
-            source = vv[0][0]
-            vv[0].remove(source)
+    # A Fenwick tree stores bottom-node degrees in node order. Selecting
+    # the same stub rank as before preserves the seeded sequence of edges.
+    limit = int(sum(max(0, degree) for degree in aseq))
+    tree = [0] * (limit + 1)
+    total = 0
+    for source, degree in enumerate(aseq):
+        for _ in range(degree):
             if seed.random() < p or len(G) == naseq:
                 target = len(G)
                 G.add_node(target, bipartite=1)
-                G.add_edge(source, target)
             else:
-                bb = [[b] * G.degree(b) for b in range(naseq, len(G))]
-                # flatten the list of lists into a list.
-                bbstubs = reduce(lambda x, y: x + y, bb)
-                # choose preferentially a bottom node.
-                target = seed.choice(bbstubs)
-                G.add_node(target, bipartite=1)
-                G.add_edge(source, target)
-        vv.remove(vv[0])
+                rank = seed.choice(range(total))
+                index = 0
+                step = 1 << (limit.bit_length() - 1)
+                while step:
+                    candidate = index + step
+                    if candidate <= limit and tree[candidate] <= rank:
+                        rank -= tree[candidate]
+                        index = candidate
+                    step >>= 1
+                target = naseq + index
+
+            added = G.is_multigraph() or not G.has_edge(source, target)
+            G.add_edge(source, target)
+            if added:
+                total += 1
+                index = target - naseq + 1
+                while index <= limit:
+                    tree[index] += 1
+                    index += index & -index
     G.name = "bipartite_preferential_attachment_model"
     return G
 
