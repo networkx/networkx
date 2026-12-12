@@ -60,3 +60,24 @@ def test_random_graphs():
         assert G.subgraph(IS).number_of_edges() == 0
         nbrs_of_MIS = set.union(*(set(G.neighbors(v)) for v in IS))
         assert all(v in nbrs_of_MIS for v in set(G.nodes()).difference(IS))
+
+
+def test_empty_graph():
+    assert nx.maximal_independent_set(nx.Graph(), seed=1) == set()
+
+
+def test_selfloops():
+    # A node with a self-loop can never belong to an independent set, since
+    # the induced subgraph on such a set would contain the self-loop edge.
+    G = nx.Graph([(1, 1)])
+    G.add_nodes_from([2, 3])
+    for seed in range(10):
+        assert nx.maximal_independent_set(G, seed=seed) == {2, 3}
+    # If every node has a self-loop, the empty set is the only (and hence
+    # maximal) independent set.
+    H = nx.Graph([(1, 1), (2, 2)])
+    for seed in range(10):
+        assert nx.maximal_independent_set(H, seed=seed) == set()
+    # Explicitly requesting a self-loop node is still unfeasible.
+    with pytest.raises(nx.NetworkXUnfeasible):
+        nx.maximal_independent_set(G, nodes=[1])
