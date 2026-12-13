@@ -1958,19 +1958,16 @@ def panther_vector_similarity(
     neighbor_distances = np.maximum(neighbor_distances, np.finfo(float).eps)
     similarities = 1 / neighbor_distances
 
-    # Add back the similarity scores (i.e., distances)
+    # Drop the source. It may be missing from the results when
+    # several feature vectors tie at distance 0.
     # Convert numpy scalars to native Python types for dispatch compatibility
     top_k_with_val = dict(
-        zip((node_list[n] for n in nearest_neighbors), similarities.tolist())
+        [
+            (node_list[n], sim)
+            for n, sim in zip(nearest_neighbors, similarities.tolist())
+            if n != inv_node_map[source]
+        ][:k]
     )
-
-    # Remove the self-similarity
-    top_k_with_val.pop(source, None)
-
-    # Ensure we return exactly k results (sorted by similarity)
-    if len(top_k_with_val) > k:
-        sorted_items = sorted(top_k_with_val.items(), key=lambda x: x[1], reverse=True)
-        top_k_with_val = dict(sorted_items[:k])
 
     return top_k_with_val
 
