@@ -723,3 +723,42 @@ gexf.net/1.2draft http://www.gexf.net/1.2draft/gexf.xsd" version="1.2">
         assert H.graph.get("keywords") == "test, network, graph"
         assert sorted(G.nodes()) == sorted(H.nodes())
         assert sorted(G.edges()) == sorted(H.edges())
+
+    @pytest.mark.parametrize(
+        "list_attr",
+        [
+            [],
+            [1, 2, 3],
+            [1.0, 2.5, 3.0],
+            ["abc", "def"],
+            [[1, 2], [3, 4]],
+            [(1, 2), (3, 4)],
+        ],
+    )
+    def test_static_list_attributes(self, list_attr):
+        """Non-spell list attributes on nodes and edges should serialize cleanly
+        as static string attributes without forcing dynamic mode (gh-5597)."""
+        G = nx.Graph()
+        G.add_node(0, data=list_attr)
+        G.add_edge(0, 1, data=list_attr)
+        fh = io.BytesIO()
+        nx.write_gexf(G, fh)
+        fh.seek(0)
+        H = nx.read_gexf(fh, node_type=int)
+        assert H.graph["mode"] == "static"
+        assert H.nodes[0]["data"] == str(list_attr)
+        assert H.edges[0, 1]["data"] == str(list_attr)
+
+    def test_dynamic_and_static_list_attributes_together(self):
+        """A dynamic attribute must not leak dynamic mode into a subsequent
+        static list attribute on the same node."""
+        G = nx.Graph()
+        G.add_node(0, dyn=[(1, 0, 1), (2, 1, 2)], static_list=["abc", "def"])
+        fh = io.BytesIO()
+        nx.write_gexf(G, fh)
+        xml_text = fh.getvalue().decode("utf-8")
+        assert 'title="static_list" type="string"' in xml_text
+        fh.seek(0)
+        H = nx.read_gexf(fh, node_type=int)
+        assert H.nodes[0]["dyn"] == [(1, 0, 1), (2, 1, 2)]
+        assert H.nodes[0]["static_list"] == "['abc', 'def']"

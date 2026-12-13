@@ -578,7 +578,6 @@ class GEXFWriter(GEXF):
         attvalues = Element("attvalues")
         if len(data) == 0:
             return data
-        mode = "static"
         for k, v in data.items():
             # rename generic multigraph key to avoid any name conflict
             if k == "key":
@@ -586,7 +585,14 @@ class GEXFWriter(GEXF):
             val_type = type(v)
             if val_type not in self.xml_type:
                 raise TypeError(f"attribute value type is not allowed: {val_type}")
-            if isinstance(v, list):
+            mode = "static"
+            # Dynamic attributes are non-empty lists of (value, start, end) tuples;
+            # other lists serialize as static string attributes via xml_type[list].
+            if (
+                isinstance(v, list)
+                and v
+                and all(isinstance(item, tuple) and len(item) == 3 for item in v)
+            ):
                 # dynamic data
                 for val, start, end in v:
                     val_type = type(val)
