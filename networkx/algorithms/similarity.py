@@ -1749,28 +1749,17 @@ def panther_similarity(
         common_paths = source_paths.intersection(paths)
         S[inv_node_map[node]] = len(common_paths) * inv_sample_size
 
-    # Retrieve top ``k+1`` similar to account for removing self-similarity
+    # Exclude the source up front so it can never be selected
+    S[inv_node_map[source]] = -np.inf
+    k = min(k, num_nodes - 1)
+
     # Note: the below performed anywhere from 4-10x faster
     # (depending on input sizes) vs the equivalent ``np.argsort(S)[::-1]``
-    partition_k = min(k + 1, num_nodes)
-    top_k_unsorted = np.argpartition(S, -partition_k)[-partition_k:]
-    top_k_sorted = top_k_unsorted[np.argsort(S[top_k_unsorted])][::-1]
+    top_k = np.argpartition(S, -k)[num_nodes - k :]
+    top_k = top_k[np.argsort(S[top_k])[::-1]]
 
-    # Add back the similarity scores
     # Convert numpy scalars to native Python types for dispatch compatibility
-    top_k_with_val = dict(
-        zip((node_list[i] for i in top_k_sorted), S[top_k_sorted].tolist())
-    )
-
-    # Remove the self-similarity
-    top_k_with_val.pop(source, None)
-
-    # Guard against argpartition tie-breaking excluding source
-    if len(top_k_with_val) > k:
-        sorted_items = sorted(top_k_with_val.items(), key=lambda x: x[1], reverse=True)
-        top_k_with_val = dict(sorted_items[:k])
-
-    return top_k_with_val
+    return dict(zip((node_list[i] for i in top_k), S[top_k].tolist()))
 
 
 @np_random_state("seed")
