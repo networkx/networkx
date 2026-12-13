@@ -708,7 +708,7 @@ def maximum_spanning_arborescence(
     if not G.edges:
         if not is_arborescence(G):
             raise nx.NetworkXException("No maximum spanning arborescence in G.")
-        return G.copy()
+        return nx.empty_graph(G.nodes, create_using=G.__class__)
 
     min_weight = INF
     max_weight = -INF
