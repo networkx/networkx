@@ -672,28 +672,24 @@ def test_spanning_arborescence_extreme_weights():
     assert T_min[0][1]["weight"] == 1e308
 
 
-def test_spanning_arborescence_edgeless_graphs():
-    null_graph = nx.DiGraph()
-    assert list(nx.algorithms.tree.minimal_branching(null_graph).nodes()) == []
+def test_edgeless_graphs():
+    """Regression tests for expected behavior of minimal_branching and
+    min/max_spanning_arborescence in graphs with no edges. See gh-8979"""
+    G = nx.DiGraph()  # Null graph
+    assert list(nx.tree.minimal_branching(G).nodes) == []
     with pytest.raises(nx.NetworkXPointlessConcept):
-        nx.minimum_spanning_arborescence(null_graph)
+        nx.minimum_spanning_arborescence(G)
     with pytest.raises(nx.NetworkXPointlessConcept):
-        nx.maximum_spanning_arborescence(null_graph)
+        nx.maximum_spanning_arborescence(G)
 
-    single_node = nx.DiGraph()
-    single_node.add_node(0)
-    assert list(nx.algorithms.tree.minimal_branching(single_node).nodes()) == [0]
-    assert list(nx.minimum_spanning_arborescence(single_node).nodes()) == [0]
-    assert list(nx.maximum_spanning_arborescence(single_node).nodes()) == [0]
+    G.add_node(0)  # No edges, one node: the graph itself is the spanning arborescence
+    assert list(nx.tree.minimal_branching(G).nodes()) == [0]
+    assert list(nx.minimum_spanning_arborescence(G).nodes()) == [0]
+    assert list(nx.maximum_spanning_arborescence(G).nodes()) == [0]
 
-    edgeless = nx.DiGraph()
-    edgeless.add_nodes_from([0, 1])
-    assert list(nx.algorithms.tree.minimal_branching(edgeless).nodes()) == [0, 1]
-    with pytest.raises(
-        nx.NetworkXException, match="No minimum spanning arborescence in G."
-    ):
-        nx.minimum_spanning_arborescence(edgeless)
-    with pytest.raises(
-        nx.NetworkXException, match="No maximum spanning arborescence in G."
-    ):
-        nx.maximum_spanning_arborescence(edgeless)
+    G.add_node(1)  # No edges, 2 nodes: no spanning arborescences
+    assert list(nx.tree.minimal_branching(G).nodes()) == [0, 1]
+    with pytest.raises(nx.NetworkXException, match="No.*spanning arborescence in G."):
+        nx.minimum_spanning_arborescence(G)
+    with pytest.raises(nx.NetworkXException, match="No.*spanning arborescence in G."):
+        nx.maximum_spanning_arborescence(G)
