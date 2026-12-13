@@ -1017,6 +1017,12 @@ class TestSimilarity:
         sim = nx.panther_similarity(G, source, k=3, path_length=2, eps=1, seed=42)
         assert sim == expected
 
+    @pytest.mark.parametrize(
+        ("G", "k"), [(nx.path_graph(3), 0), (nx.Graph([(0, 0)]), 1)]
+    )
+    def test_panther_similarity_no_results(self, G, k):
+        assert nx.panther_similarity(G, source=0, k=k, seed=42) == {}
+
     def test_panther_similarity_tied_scores(self, set_panther_paths, monkeypatch):
         G = nx.complete_graph(3)
         set_panther_paths([[0, 1, 2]] * 3)
@@ -1259,6 +1265,12 @@ class TestSimilarity:
         assert len(sim) == 1
         assert 0 not in sim
         assert list(sim.values()) == [1 / np.finfo(float).eps]
+
+    def test_panther_vector_similarity_nan_source(self):
+        source = float("nan")
+        G = nx.Graph([(source, 1)])
+        sim = nx.panther_vector_similarity(G, source, D=2, k=2, seed=42)
+        assert set(sim) == {1}
 
     def test_panther_vector_similarity_source_not_found(self):
         """Test panther_vector_similarity with non-existent source node."""
