@@ -1986,6 +1986,9 @@ def generate_random_paths(
 ):
     """Randomly generate `sample_size` paths of length `path_length`.
 
+    These are random walks, so a node can appear more than once in a
+    path. They are called "random paths" here to match [1]_.
+
     Parameters
     ----------
     G : NetworkX graph
