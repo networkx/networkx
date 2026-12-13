@@ -661,9 +661,6 @@ def minimal_branching(
     B : (multi)digraph-like
         A minimal branching.
     """
-    if not G.edges:
-        return G.copy()
-
     max_weight = -INF
     min_weight = INF
     for _, _, w in G.edges(data=attr, default=default):
