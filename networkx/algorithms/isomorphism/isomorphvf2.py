@@ -450,13 +450,12 @@ class GraphMatcher:
         >>> from collections import Counter
         >>> MG = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 1})])
         >>> MH = nx.MultiGraph([(0, 1, {"color": 0})])
-        >>> def multiedge_mono_match(e1, e2):
+        >>> def mono_match(e1, e2):
         ...     c1 = Counter(d.get("color", -1) for d in e1.values())
         ...     c2 = Counter(d.get("color", -1) for d in e2.values())
         ...     return c2 <= c1
-        >>> nx.isomorphism.MultiGraphMatcher(
-        ...     MG, MH, edge_match=multiedge_mono_match
-        ... ).subgraph_is_monomorphic()
+        >>> mgm = nx.isomorphism.MultiGraphMatcher(MG, MH, edge_match=mono_match)
+        >>> mgm.subgraph_is_monomorphic()
         True
         """
         try:

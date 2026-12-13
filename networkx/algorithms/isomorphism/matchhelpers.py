@@ -147,18 +147,14 @@ def categorical_multiedge_match(attr, default):
     Using :class:`collections.Counter` checks multiset containment and accounts
     for repeated attribute values:
 
-    >>> def multiedge_mono_match(e1, e2):
+    >>> def mono_match(e1, e2):
     ...     c1 = Counter(d.get("color", -1) for d in e1.values())
     ...     c2 = Counter(d.get("color", -1) for d in e2.values())
     ...     return c2 <= c1
-    >>> iso.MultiGraphMatcher(
-    ...     G, H, edge_match=multiedge_mono_match
-    ... ).subgraph_is_monomorphic()
+    >>> iso.MultiGraphMatcher(G, H, edge_match=mono_match).subgraph_is_monomorphic()
     True
     >>> H_dup = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 0})])
-    >>> iso.MultiGraphMatcher(
-    ...     G, H_dup, edge_match=multiedge_mono_match
-    ... ).subgraph_is_monomorphic()
+    >>> iso.MultiGraphMatcher(G, H_dup, edge_match=mono_match).subgraph_is_monomorphic()
     False
     """
     if isinstance(attr, str):
