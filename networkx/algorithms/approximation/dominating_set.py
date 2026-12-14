@@ -151,4 +151,13 @@ def min_edge_dominating_set(G):
     """
     if not G:
         raise ValueError("Expected non-empty NetworkX graph!")
-    return maximal_matching(G)
+    matching = maximal_matching(G)
+    # maximal_matching skips self-loops, so a self-loop on a node that the
+    # matching leaves unmatched would stay uncovered. Add those self-loops.
+    # They are vertex-disjoint from the matching and from each other, so the
+    # 2 * OPT bound still holds.
+    matched = {node for edge in matching for node in edge}
+    matching.update(
+        (node, node) for node in nx.nodes_with_selfloops(G) if node not in matched
+    )
+    return matching
