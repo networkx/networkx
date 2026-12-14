@@ -1,7 +1,7 @@
 """
-=============
-Custom Labels
-=============
+===============
+Label Alignment
+===============
 """
 
 import matplotlib.pyplot as plt
