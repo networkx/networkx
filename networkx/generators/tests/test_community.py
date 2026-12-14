@@ -248,6 +248,33 @@ def test_generator():
     assert nx.community.is_partition(G.nodes(), C)
 
 
+def test_lfr_benchmark_graph_no_selfloops():
+    # gh-6762: filling in a node's intra-community edges used to pick the node
+    # itself, leaving self-loops in the generated graph.
+    G = nx.LFR_benchmark_graph(
+        100, 3, 1.5, 0.05, average_degree=6, min_community=20, max_community=40, seed=3
+    )
+    assert nx.number_of_selfloops(G) == 0
+
+
+def test_lfr_benchmark_graph_single_community():
+    # gh-6763: with every node in one community there is nowhere to put the
+    # inter-community edges, and the generator looped forever.
+    G = nx.LFR_benchmark_graph(
+        10, 3, 1.5, 0.1, average_degree=5, min_community=10, max_community=10, seed=1
+    )
+    assert len(G) == 10
+    assert nx.number_of_selfloops(G) == 0
+
+
+def test_neighbors_in_community_counts_only_that_community():
+    from networkx.generators.community import _neighbors_in_community
+
+    G = nx.Graph([(0, 1), (0, 2), (1, 2)])
+    assert _neighbors_in_community(G, 0, {0, 1}) == 1
+    assert _neighbors_in_community(G, 0, {0, 1, 2}) == 2
+
+
 def test_invalid_tau1():
     with pytest.raises(nx.NetworkXError, match="tau2 must be greater than one"):
         n = 100
