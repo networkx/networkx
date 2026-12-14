@@ -51,3 +51,16 @@ def test_random_weighted_choice():
 
 def test_random_sequence_low_precision():
     assert nx.utils.cumulative_distribution([0.1] * 100)[-1] == 1.0
+
+
+def test_discrete_sequence_zero_draw():
+    rng = nx.utils.create_py_random_state(0)
+    rng.random = lambda: 0.0
+    assert nx.utils.discrete_sequence(1, distribution=[0, 1], seed=rng) == [1]
+
+
+def test_discrete_sequence_float32():
+    np = pytest.importorskip("numpy")
+    rng = nx.utils.create_py_random_state(0)
+    rng.random = lambda: 0.99999999  # Rounds to 1 in float32.
+    assert nx.utils.discrete_sequence(1, distribution=[np.float32(1)], seed=rng) == [0]
