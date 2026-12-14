@@ -236,6 +236,13 @@ def vf2pp_is_isomorphic(FG, SG, node_label=None, default_label=None):
     bool
         True if the two graphs are isomorphic, False otherwise.
     """
+    if len(FG) == 0 and len(SG) == 0:
+        # The empty mapping is a valid isomorphism for two empty graphs of
+        # the same kind; _all_morphisms has no nodes to start its search from.
+        return (
+            FG.is_directed() == SG.is_directed()
+            and FG.is_multigraph() == SG.is_multigraph()
+        )
     try:
         next(_all_morphisms(FG, SG, node_label, default_label, PT="ISO"))
         return True

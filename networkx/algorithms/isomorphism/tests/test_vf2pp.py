@@ -1670,3 +1670,13 @@ def test_isomorphvf2pp_multidigraphs():
 
     h = nx.MultiDiGraph({0: [1, 1, 2, 2, 3], 1: [2, 3, 3], 3: [2]})
     assert not nx.vf2pp_is_isomorphic(g, h)
+
+
+@pytest.mark.parametrize("graph_type", graph_classes)
+def test_isomorphic_empty_graphs(graph_type):
+    assert vf2pp_is_isomorphic(graph_type(), graph_type())
+
+
+def test_empty_graphs_of_different_kind_are_not_isomorphic():
+    assert not vf2pp_is_isomorphic(nx.Graph(), nx.DiGraph())
+    assert not vf2pp_is_isomorphic(nx.Graph(), nx.MultiGraph())
