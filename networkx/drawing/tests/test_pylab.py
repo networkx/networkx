@@ -1302,6 +1302,41 @@ def test_draw_edges_min_source_target_margins_individual(node_shape, subplots):
         assert p[1] < d[1]
 
 
+@pytest.mark.parametrize("node_size", (300, [300, 900]))
+def test_selfloop_geometry_in_flat_layout(subplots, node_size):
+    fig, ax = subplots
+    graph = nx.DiGraph([(0, 0), (0, 1)])
+    pos = {0: (0, 0), 1: (1, 0)}
+    loop, edge = nx.draw_networkx_edges(
+        graph, pos, ax=ax, arrowstyle="-", node_size=node_size
+    )
+    (label,) = nx.draw_networkx_edge_labels(
+        graph, pos, edge_labels={(0, 0): "loop"}, ax=ax, node_size=node_size
+    ).values()
+
+    fig.canvas.draw()
+    before = loop.get_extents()
+    edge_before = edge.get_extents()
+    ax.set_xlim(-1, 10)
+    ax.set_ylim(-1, 1)
+    fig.canvas.draw()
+    after = loop.get_extents()
+
+    # Equal-aspect self-loops should not depend on the axis scales.
+    assert 0 < before.width < before.height
+    assert before.width > before.height / 3
+    np.testing.assert_allclose(
+        (after.width, after.height), (before.width, before.height)
+    )
+    assert edge.get_extents().width < edge_before.width
+
+    center = ax.transData.transform(pos[0])
+    loop_tip = loop.get_connectionstyle()(center, center).vertices[0]
+    np.testing.assert_allclose(
+        label.get_transform().transform(label.get_position()), loop_tip
+    )
+
+
 def test_nonzero_selfloop_with_single_node(subplots):
     """Ensure that selfloop extent is non-zero when there is only one node."""
     # Create explicit axis object for test
