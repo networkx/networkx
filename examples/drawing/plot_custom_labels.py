@@ -9,9 +9,6 @@ import networkx as nx
 
 plt.figure(figsize=(4, 4))
 
-G = nx.cycle_graph(24)
-pos = nx.circular_layout(G)
-
 left_nodes = [f"A{n}" for n in range(1, 5)]
 right_nodes = [f"B{n}" for n in range(1, 4)]
 G = nx.complete_bipartite_graph(left_nodes, right_nodes)
