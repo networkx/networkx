@@ -33,6 +33,18 @@ class TestLayout:
         out = nx.spring_layout(G, fixed=[0, 2], pos=pos)  # No ValueError
         assert all(np.array_equal(out[n], pos[n]) for n in (0, 2))
 
+    def test_spring_fixed_node_not_in_graph_is_ignored(self):
+        # GH #9112: fixed nodes outside G are documented as ignored, so
+        # they must not require an entry in pos.
+        G = nx.path_graph(2)
+        pos = {0: (0.0, 0.0), 1: (1.0, 1.0)}
+        expected = nx.spring_layout(G, pos=pos, fixed=[0], seed=0)
+        out = nx.spring_layout(G, pos=pos, fixed=[0, 999], seed=0)
+        assert all(np.array_equal(out[n], expected[n]) for n in G)
+        # A fixed list with only outside nodes needs no pos at all.
+        out = nx.spring_layout(G, fixed=[999], seed=0)
+        assert set(out) == set(G)
+
     def test_spring_init_pos(self):
         # Tests GH #2448
         import math
