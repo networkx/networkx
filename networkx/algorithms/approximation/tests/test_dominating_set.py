@@ -92,3 +92,18 @@ class TestMinWeightDominatingSet:
         graph = nx.Graph()  # empty Networkx graph
         with pytest.raises(ValueError, match="Expected non-empty NetworkX graph!"):
             min_edge_dominating_set(graph)
+
+    def test_min_edge_dominating_set_selfloops(self):
+        # GH #9108: self-loops on unmatched nodes must be covered.
+        graph = nx.Graph([(0, 0)])
+        assert min_edge_dominating_set(graph) == {(0, 0)}
+
+        graph = nx.Graph([(1, 2), (0, 1), (0, 0)])
+        dom_set = min_edge_dominating_set(graph)
+        assert (0, 0) in dom_set
+        for u, v in graph.edges():
+            assert any(u in edge or v in edge for edge in dom_set)
+
+        # A self-loop on a matched node is already covered.
+        graph = nx.Graph([(0, 1), (0, 0)])
+        assert min_edge_dominating_set(graph) == {(0, 1)}
