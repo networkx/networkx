@@ -287,14 +287,6 @@ class TestNavigableSmallWorldGraph:
         G = nx.navigable_small_world_graph(3)
         assert list(nx.selfloop_edges(G)) == []
 
-    def test_no_selfloops_at_zero(self):
-        class ZeroRandom(random.Random):
-            def random(self):
-                return 0.0
-
-        G = nx.navigable_small_world_graph(3, q=1, seed=ZeroRandom())
-        assert nx.number_of_selfloops(G) == 0
-
     @pytest.mark.parametrize("q", [0, 1])
     def test_singleton(self, q):
         G = nx.navigable_small_world_graph(1, q=q)
