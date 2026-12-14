@@ -639,6 +639,11 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         G.add_edge(0, 1, weight=-1)
         assert nx.find_negative_cycle(G, 1) == [1, 0, 1]
 
+    def test_find_negative_cycle_single_node_self_loop(self):
+        G = nx.DiGraph()
+        G.add_edge(0, 0, weight=-1)
+        assert nx.find_negative_cycle(G, 0) == [0, 0]
+
     def test_negative_weight(self):
         G = nx.cycle_graph(5, create_using=nx.DiGraph())
         G.add_edge(1, 2, weight=-3)
