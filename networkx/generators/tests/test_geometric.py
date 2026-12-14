@@ -283,7 +283,8 @@ class TestNavigableSmallWorldGraph:
         assert G2.number_of_edges() > G3.number_of_edges()
 
     def test_no_selfloops(self):
-        G = nx.navigable_small_world_graph(3, seed=42)
+        """Navigable small world never generates self-loops."""
+        G = nx.navigable_small_world_graph(3)
         assert list(nx.selfloop_edges(G)) == []
 
     def test_no_selfloops_at_zero(self):
