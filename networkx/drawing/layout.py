@@ -596,7 +596,9 @@ def spring_layout(
     G, center = _process_params(G, center, dim)
 
     if fixed is not None:
-        if pos is None:
+        # Nodes in `fixed` that are not in G are ignored, as documented.
+        fixed = [node for node in fixed if node in G]
+        if fixed and pos is None:
             raise ValueError("nodes are fixed without positions given")
         for node in fixed:
             if node not in pos:
