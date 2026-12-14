@@ -15,3 +15,4 @@ pos = nx.circular_layout(G)
 rotation = {n: n * 15 for n in G.nodes()}
 
 nx.draw(G, pos, ax=ax, with_labels=True, rotation=rotation)
+fig.tight_layout()

@@ -17,3 +17,4 @@ pos = nx.multipartite_layout(G, subset_key={0: left_nodes, 1: right_nodes})
 ha = {n: "right" if n.startswith("A") else "left" for n in G}
 
 nx.draw(G, pos, ax=ax, with_labels=True, horizontalalignment=ha, node_size=0)
+fig.tight_layout()
