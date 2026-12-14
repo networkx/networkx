@@ -300,6 +300,7 @@ def display(
             * h_align : center
             * v_align : center
             * bbox : Dict describing a `matplotlib.patches.FancyBboxPatch`.
+            * rotation : 0,
               Default is None.
 
         * - node_shape
@@ -407,6 +408,7 @@ def display(
         * v_align : The vertical alignment of the label.
             one of "top", "center", "bottom"; default: "center"
         * bbox : A dict of parameters for `matplotlib.patches.FancyBboxPatch`.
+        * rotation : The degree of angle to rotate the label.
 
         Visible nodes without this attribute will be treated as if the value was True.
 
@@ -544,6 +546,7 @@ def display(
             "h_align": "center",
             "v_align": "center",
             "bbox": None,
+            "rotation": 0,
         },
         "node_shape": "o",
         "node_alpha": 1.0,
@@ -949,6 +952,7 @@ def display(
                 verticalalignment=lbl.get("v_align", defaults["node_label"]["v_align"]),
                 transform=canvas.transData,
                 bbox=lbl.get("bbox", defaults["node_label"]["bbox"]),
+                rotation=lbl.get("rotation", defaults["node_label"]["rotation"]),
             )
 
     ### Draw edges
@@ -2163,6 +2167,7 @@ def draw_networkx_labels(
     ax=None,
     clip_on=True,
     hide_ticks=True,
+    rotation=0,
 ):
     """Draw node labels on the graph G.
 
@@ -2218,6 +2223,10 @@ def draw_networkx_labels(
         are removed from the axes. To set ticks and tick labels to the pyplot default,
         use ``hide_ticks=False``.
 
+    rotation : float or dictionary of floats (default=0)
+        Rotation of text labels in degrees (anti-clockwise). If a dictionary is
+        specified it must be keyed by node.
+
     Returns
     -------
     dict
@@ -2265,6 +2274,9 @@ def draw_networkx_labels(
     check_individual_params(font_weight, "font_weight")
     check_individual_params(font_family, "font_family")
     check_individual_params(alpha, "alpha")
+    check_individual_params(horizontalalignment, "horizontalalignment")
+    check_individual_params(verticalalignment, "verticalalignment")
+    check_individual_params(rotation, "rotation")
 
     text_items = {}  # there is no text collection so we'll fake one
     for n, label in labels.items():
@@ -2280,11 +2292,16 @@ def draw_networkx_labels(
             family=get_param_value(n, font_family, "font_family"),
             weight=get_param_value(n, font_weight, "font_weight"),
             alpha=get_param_value(n, alpha, "alpha"),
-            horizontalalignment=horizontalalignment,
-            verticalalignment=verticalalignment,
+            horizontalalignment=get_param_value(
+                n, horizontalalignment, "horizontalalignment"
+            ),
+            verticalalignment=get_param_value(
+                n, verticalalignment, "verticalalignment"
+            ),
             transform=ax.transData,
             bbox=bbox,
             clip_on=clip_on,
+            rotation=get_param_value(n, rotation, "rotation"),
         )
         text_items[n] = t
 
