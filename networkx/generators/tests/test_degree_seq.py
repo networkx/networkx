@@ -125,6 +125,12 @@ def test_havel_hakimi_construction():
     pytest.raises(nx.NetworkXError, nx.havel_hakimi_graph, z, create_using=nx.DiGraph())
 
 
+def test_havel_hakimi_preserves_isolate_position():
+    degrees = [1, 0, 2, 1]
+    G = nx.havel_hakimi_graph(degrees)
+    assert dict(G.degree) == dict(enumerate(degrees))
+
+
 def test_directed_havel_hakimi():
     # Test range of valid directed degree sequences
     n, r = 100, 10
