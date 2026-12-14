@@ -803,6 +803,29 @@ def _generate_communities(degree_seq, community_sizes, mu, max_iters, seed):
     raise nx.ExceededMaxIterations(msg)
 
 
+def _neighbors_in_community(G, u, community):
+    """Number of neighbours of ``u`` that are inside ``community``."""
+    return sum(1 for v in G[u] if v in community)
+
+
+def _random_non_neighbor(G, u, candidates, seed):
+    """Return a random node from ``candidates`` that is not ``u`` or its neighbour.
+
+    Returns None when every candidate is already adjacent to ``u``, which means
+    ``u`` cannot take another edge of that kind.
+    """
+    if not candidates:
+        return None
+    for _ in range(30):
+        v = seed.choice(candidates)
+        if v != u and not G.has_edge(u, v):
+            return v
+    available = [v for v in candidates if v != u and not G.has_edge(u, v)]
+    if not available:
+        return None
+    return seed.choice(available)
+
+
 @py_random_state(11)
 @nx._dispatchable(graphs=None, returns_graph=True)
 def LFR_benchmark_graph(
@@ -1054,14 +1077,25 @@ def LFR_benchmark_graph(
     # inter-community degrees.
     G = nx.Graph()
     G.add_nodes_from(range(n))
+    nodes = list(range(n))
     for c in communities:
+        inside = list(c)
+        outside = [v for v in nodes if v not in c]
         for u in c:
-            while G.degree(u) < round(deg_seq[u] * (1 - mu)):
-                v = seed.choice(list(c))
+            # Connect u inside its community until it has the required number of
+            # neighbours there. Counting u's total degree here would let edges
+            # to other communities count towards the intra-community target.
+            intra_target = round(deg_seq[u] * (1 - mu))
+            while _neighbors_in_community(G, u, c) < intra_target:
+                v = _random_non_neighbor(G, u, inside, seed)
+                if v is None:
+                    break
                 G.add_edge(u, v)
+            # Then top up u's degree with edges to other communities.
             while G.degree(u) < deg_seq[u]:
-                v = seed.choice(range(n))
-                if v not in c:
-                    G.add_edge(u, v)
+                v = _random_non_neighbor(G, u, outside, seed)
+                if v is None:
+                    break
+                G.add_edge(u, v)
             G.nodes[u]["community"] = c
     return G
