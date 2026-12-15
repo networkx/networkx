@@ -310,9 +310,6 @@ channels = ["conda-forge/label/python_rc"]
 [tool.pixi.feature.py315t]
 channels = ["conda-forge/label/python_rc"]
 
-[tool.pixi.feature.py312.dependencies]
-python = "3.12.*"
-
 [tool.pixi.feature.py313.dependencies]
 python = "3.13.*"
 
@@ -403,27 +400,24 @@ test-base-py314t = { features = ["nx", "test", "py314t"], solve-group = "py314t"
 test-base-py315 = { features = ["nx", "test", "py315"], solve-group = "py315", no-default-feature = true }
 test-base-py315t = { features = ["nx", "test", "py315t"], solve-group = "py315t", no-default-feature = true }
 # Default test (with numpy/scipy/matplotlib/pandas)
-test-default-py312 = { features = ["nx", "test", "default", "py312"], solve-group = "py312", no-default-feature = true }
 test-default-py313 = { features = ["nx", "test", "default", "py313"], solve-group = "py313", no-default-feature = true }
 test-default-py314 = { features = ["nx", "test", "default", "py314"], solve-group = "py314", no-default-feature = true }
 test-default-py315 = { features = ["nx", "test", "default", "py315"], solve-group = "py315", no-default-feature = true }
 # Default without scipy
-test-default-no-scipy-py312 = { features = ["nx", "test", "default-no-scipy", "py312"], solve-group = "py312", no-default-feature = true }
+test-default-no-scipy-py313 = { features = ["nx", "test", "default-no-scipy", "py313"], solve-group = "py313", no-default-feature = true }
 # Extra test
-test-extra-py312 = { features = ["nx", "test", "default", "extra", "py312"], solve-group = "py312", no-default-feature = true }
 test-extra-py313 = { features = ["nx", "test", "default", "extra", "py313"], solve-group = "py313", no-default-feature = true }
 test-extra-py314 = { features = ["nx", "test", "default", "extra", "py314"], solve-group = "py314", no-default-feature = true }
 # Single-purpose environments
 lint = { features = ["nx", "developer", "py313"], solve-group = "py313", no-default-feature = true }
-type-check = { features = ["nx", "developer", "py312"], solve-group = "py312", no-default-feature = true }
-docs = { features = ["nx", "test", "default", "extra", "doc", "example", "py312"], solve-group = "py312", no-default-feature = true }
-build-release = { features = ["nx", "release", "py312"], solve-group = "py312", no-default-feature = true }
+type-check = { features = ["nx", "developer", "py314"], solve-group = "py314", no-default-feature = true }
+docs = { features = ["nx", "test", "default", "extra", "doc", "example", "py314"], solve-group = "py314", no-default-feature = true }
+build-release = { features = ["nx", "release", "py313"], solve-group = "py313", no-default-feature = true }
 # Benchmarking. asv provisions the 3.12/3.13/3.14 interpreters + soft deps via
 # the rattler backend (py-rattler/conda-forge) from this single harness env;
 # see benchmarks/asv.conf.json.
 benchmark = { features = ["benchmarking", "py313"], solve-group = "py313", no-default-feature = true }
 # Prerelease (pixi manages Python, pip install --pre handles deps)
-prerelease-py312 = { features = ["nx", "prerelease", "py312"], solve-group = "py312", no-default-feature = true }
 prerelease-py313 = { features = ["nx", "prerelease", "py313"], solve-group = "py313", no-default-feature = true }
 prerelease-py314 = { features = ["nx", "prerelease", "py314"], solve-group = "py314", no-default-feature = true }
 prerelease-py315 = { features = ["nx", "prerelease", "py315"], solve-group = "py315", no-default-feature = true }

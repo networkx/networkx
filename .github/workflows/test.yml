@@ -39,12 +39,7 @@ jobs:
       matrix:
         os: [ubuntu, macos, windows]
         environment:
-          [
-            test-default-py312,
-            test-default-py313,
-            test-default-py314,
-            test-default-py315,
-          ]
+          [test-default-py313, test-default-py314, test-default-py315]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,11 +60,11 @@ jobs:
           persist-credentials: false
       - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
         with:
-          environments: test-default-no-scipy-py312
+          environments: test-default-no-scipy-py313
       - name: Test for warnings at import time
-        run: pixi run -e test-default-no-scipy-py312 check-import
+        run: pixi run -e test-default-no-scipy-py313 check-import
       - name: Test NetworkX
-        run: pixi run -e test-default-no-scipy-py312 test-default
+        run: pixi run -e test-default-no-scipy-py313 test-default
 
   dispatch:
     runs-on: ubuntu-latest
@@ -88,7 +83,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu, macos, windows]
-        environment: [test-extra-py312, test-extra-py313, test-extra-py314]
+        environment: [test-extra-py313, test-extra-py314]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -104,13 +99,7 @@ jobs:
     strategy:
       matrix:
         os: [ubuntu, macos]
-        environment:
-          [
-            prerelease-py312,
-            prerelease-py313,
-            prerelease-py314,
-            prerelease-py315,
-          ]
+        environment: [prerelease-py313, prerelease-py314, prerelease-py315]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
