@@ -1590,7 +1590,8 @@ def test_edge_label_all_connectionstyles(subplots, style):
     hmid = (pos[0][0] + pos[1][0]) / 2
     vmid = (pos[0][1] + pos[1][1]) / 2
     if name in {"arc", "arc3"}:  # The label should be at roughly the midpoint.
-        assert labels[edge].x, labels[edge].y == pytest.approx((hmid, vmid))
+        assert labels[edge].x == pytest.approx(hmid, abs=1e-3)
+        assert labels[edge].y == pytest.approx(vmid, abs=1e-3)
     elif name == "bar":  # The label should be below the vertical midpoint.
         assert labels[edge].y < vmid
 
@@ -1605,7 +1606,8 @@ def test_edge_label_label_pos(subplots, label_pos):
     G = nx.DiGraph([edge])
     pos = {n: (n, n) for n in G}
     lbl = nx.draw_networkx_edge_labels(
-        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos, connectionstyle="angle"
+        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos
     )
 
-    assert lbl[edge].x, lbl[edge].y == pytest.approx((label_pos, label_pos))
+    assert lbl[edge].x == pytest.approx(label_pos, abs=0.1)
+    assert lbl[edge].y == pytest.approx(label_pos, abs=0.1)
