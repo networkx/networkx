@@ -2297,7 +2297,7 @@ def find_negative_cycle(G, source, weight="weight"):
             if neg_cycle:
                 neg_cycle.pop()
             else:
-                if v in G[v] and weight(G, v, v) < 0:
+                if v in G[v] and weight(v, v, G[v][v]) < 0:
                     return [v, v]
                 # should not reach here
                 raise nx.NetworkXError("Negative cycle is detected but not found")
