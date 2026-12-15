@@ -409,9 +409,9 @@ test-extra-py313 = { features = ["nx", "test", "default", "extra", "py313"], sol
 test-extra-py314 = { features = ["nx", "test", "default", "extra", "py314"], solve-group = "py314", no-default-feature = true }
 # Single-purpose environments
 lint = { features = ["nx", "developer", "py313"], solve-group = "py313", no-default-feature = true }
-type-check = { features = ["nx", "developer", "py312"], solve-group = "py312", no-default-feature = true }
-docs = { features = ["nx", "test", "default", "extra", "doc", "example", "py312"], solve-group = "py312", no-default-feature = true }
-build-release = { features = ["nx", "release", "py312"], solve-group = "py312", no-default-feature = true }
+type-check = { features = ["nx", "developer", "py314"], solve-group = "py314", no-default-feature = true }
+docs = { features = ["nx", "test", "default", "extra", "doc", "example", "py314"], solve-group = "py314", no-default-feature = true }
+build-release = { features = ["nx", "release", "py313"], solve-group = "py313", no-default-feature = true }
 # Benchmarking. asv provisions the 3.12/3.13/3.14 interpreters + soft deps via
 # the rattler backend (py-rattler/conda-forge) from this single harness env;
 # see benchmarks/asv.conf.json.
