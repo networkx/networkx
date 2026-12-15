@@ -1590,7 +1590,8 @@ def test_edge_label_all_connectionstyles(subplots, style):
     hmid = (pos[0][0] + pos[1][0]) / 2
     vmid = (pos[0][1] + pos[1][1]) / 2
     if name in {"arc", "arc3"}:  # The label should be at roughly the midpoint.
-        assert labels[edge].x, labels[edge].y == pytest.approx((hmid, vmid))
+        assert labels[edge].x == pytest.approx(hmid, abs=1e-3)
+        assert labels[edge].y == pytest.approx(vmid, abs=1e-3)
     elif name == "bar":  # The label should be below the vertical midpoint.
         assert labels[edge].y < vmid
 
