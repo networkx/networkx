@@ -1611,3 +1611,39 @@ def test_edge_label_label_pos(subplots, label_pos):
 
     assert lbl[edge].x == pytest.approx(label_pos, abs=0.1)
     assert lbl[edge].y == pytest.approx(label_pos, abs=0.1)
+
+
+def test_nodes_edges_with_label_appear_in_legend(subplots):
+    """Test that nodes and edges represented by various artists (PathCollection
+    for node markers, LineCollection/FancyArrowPatch for edges) are picked up
+    by the legend via `label` kwarg."""
+    fig, ax = subplots
+
+    G = nx.path_graph(2, create_using=nx.DiGraph)
+    pos = {n: (n, n) for n in G}
+
+    # Create the various (labeled) artists via drawing functions
+    nx.draw_networkx_nodes(G, pos, ax=ax, nodelist=[0], label="start")
+    nx.draw_networkx_nodes(G, pos, ax=ax, nodelist=[1], label="end")
+    nx.draw_networkx_edges(G, pos, ax=ax, arrows=False, label="bidir")
+    nx.draw_networkx_edges(G, pos, ax=ax, edgelist=[(0, 1)], label="fwd")
+    nx.draw_networkx_edges(G, pos, ax=ax, edgelist=[(1, 0)], label="rev")
+
+    # Expected mapping of label names to artist types
+    expected = {
+        "start": mpl.collections.PathCollection,
+        "end": mpl.collections.PathCollection,
+        # NOTE: matplotlib's default legend_handler for LineCollection produces
+        # a Line2D legend handle
+        "bidir": mpl.lines.Line2D,
+        "fwd": mpl.patches.FancyArrowPatch,
+        "rev": mpl.patches.FancyArrowPatch,
+    }
+
+    # Actual mapping of label names to artist types
+    leg = ax.legend()
+    actual = {t.get_text(): h for t, h in zip(leg.get_texts(), leg.legend_handles)}
+
+    assert actual.keys() == expected.keys()
+    for t, h in actual.items():
+        assert isinstance(h, expected[t])
