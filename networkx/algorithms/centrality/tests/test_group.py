@@ -526,28 +526,23 @@ class TestGroupClosenessCentrality:
         G = nx.path_graph(3)
         G.add_nodes_from([3, 4])
 
-        assert nx.group_closeness_centrality(G, [0]) == pytest.approx(
-            nx.closeness_centrality(G, 0, wf_improved=True)
-        )
-        assert nx.group_closeness_centrality(
-            G, [0], wf_improved=False
-        ) == pytest.approx(nx.closeness_centrality(G, 0, wf_improved=False))
+        expected = pytest.approx(nx.closeness_centrality(G, 0, wf_improved=True))
+        assert nx.group_closeness_centrality(G, [0]) == expected
+        expected = pytest.approx(nx.closeness_centrality(G, 0, wf_improved=False))
+        assert nx.group_closeness_centrality(G, [0], wf_improved=False) == expected
 
         # Group {0, 1}: only node 2 can reach it (distance 1); nodes 3, 4 cannot
         assert nx.group_closeness_centrality(G, [0, 1]) == pytest.approx(1 / 3)
-        assert nx.group_closeness_centrality(
-            G, [0, 1], wf_improved=False
-        ) == pytest.approx(1.0)
+        expected = pytest.approx(1.0)
+        assert nx.group_closeness_centrality(G, [0, 1], wf_improved=False) == expected
 
     def test_group_closeness_directed_unreachable(self):
         G = nx.DiGraph([(0, 1), (1, 2), (3, 4)])
         # Incoming to {2}: 0 (dist 2) and 1 (dist 1) can reach 2; 3, 4 cannot
-        assert nx.group_closeness_centrality(G, [2]) == pytest.approx(
-            nx.closeness_centrality(G, 2, wf_improved=True)
-        )
-        assert nx.group_closeness_centrality(
-            G, [2], wf_improved=False
-        ) == pytest.approx(2 / 3)
+        expected = pytest.approx(nx.closeness_centrality(G, 2, wf_improved=True))
+        assert nx.group_closeness_centrality(G, [2]) == expected
+        expected = pytest.approx(2 / 3)
+        assert nx.group_closeness_centrality(G, [2], wf_improved=False) == expected
 
     def test_group_closeness_empty_and_full_group(self):
         G = nx.path_graph(4)
@@ -560,12 +555,12 @@ class TestGroupClosenessCentrality:
         G.add_edge(1, 2, weight=2)
         G.add_node(3)
         # Reachable from {0}: node 1 (dist 0) and node 2 (dist 2); node 3 unreachable
-        assert nx.group_closeness_centrality(
-            G, [0], weight="weight", wf_improved=False
-        ) == pytest.approx(1.0)
-        assert nx.group_closeness_centrality(
-            G, [0], weight="weight", wf_improved=True
-        ) == pytest.approx(2 / 3)
+        expected = pytest.approx(1.0)
+        res = nx.group_closeness_centrality(G, [0], weight="weight", wf_improved=False)
+        assert res == expected
+        expected = pytest.approx(2 / 3)
+        res = nx.group_closeness_centrality(G, [0], weight="weight", wf_improved=True)
+        assert res == expected
 
 
 class TestGroupDegreeCentrality:

@@ -630,9 +630,6 @@ def group_closeness_centrality(G, S, weight=None, wf_improved=True):
     The number of nodes in the group must be a maximum of ``N - 1`` where ``N``
     is the total number of nodes in the graph.
 
-    For directed graphs, the incoming distance to ``S`` is utilized here.
-    To use the outward distance, act on ``G.reverse()``.
-
     For weighted graphs the edge weights must be greater than zero.
     Zero edge weights can produce an infinite number of equal length
     paths between pairs of nodes.
