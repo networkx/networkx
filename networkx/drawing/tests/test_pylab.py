@@ -1609,4 +1609,5 @@ def test_edge_label_label_pos(subplots, label_pos):
         G, pos, edge_labels={edge: "edge"}, label_pos=label_pos, connectionstyle="angle"
     )
 
-    assert lbl[edge].x, lbl[edge].y == pytest.approx((label_pos, label_pos))
+    assert lbl[edge].x == pytest.approx(label_pos, abs=1e-3)
+    assert lbl[edge].y == pytest.approx(label_pos, abs=1e-3)
