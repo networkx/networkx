@@ -45,6 +45,8 @@ __all__ = [
 ]
 
 
+# TODO: This function can be removed when matplotlib v3.12 is the minimum supported
+# version
 def _make_mpl_FancyArrowPatch_legend_stub(
     legend, orig_handle, xdescent, ydescent, width, height, fontsize
 ):
@@ -56,10 +58,10 @@ def _make_mpl_FancyArrowPatch_legend_stub(
     import matplotlib as mpl
 
     return mpl.patches.FancyArrowPatch(
-        (0, height / 2),
-        (width, height / 2),
+        (-xdescent, -ydescent + height / 2),
+        (-xdescent + width, -ydescent + height / 2),
         arrowstyle=orig_handle.get_arrowstyle(),
-        mutation_scale=10,
+        mutation_scale=width / 3,
     )
 
 
@@ -2024,11 +2026,13 @@ def draw_networkx_edges(
                 msg.format("connectionstyle"), category=UserWarning, stacklevel=2
             )
 
+    # -------------------------------------------------------------------------
+    # TODO: this chunk between the comment lines can be deleted when
+    # matplotlib v3.12 becomes the minimum supported version
+    #
     # When using FancyArrowPatches + labels, add a custom FancyArrowPatch
     # legend handler to the matplotlib default legend_handlers to fully render
     # the FancyArrowPatch properties (especially the arrowstyle) in the legend
-    # NOTE: Worth seeing if matplotlib is willing to upstream a FancyArrowPatch
-    # handler so we don't have to do this step!
     if not use_linecollection and label is not None:
         mpl.legend.Legend.update_default_handler_map(
             {
@@ -2037,6 +2041,7 @@ def draw_networkx_edges(
                 )
             }
         )
+    # -------------------------------------------------------------------------
 
     # NOTE: Arrowstyle modification must occur after the warnings section
     if arrowstyle is None:
