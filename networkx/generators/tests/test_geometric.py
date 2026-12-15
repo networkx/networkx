@@ -282,6 +282,17 @@ class TestNavigableSmallWorldGraph:
         assert G1.number_of_edges() > G2.number_of_edges()
         assert G2.number_of_edges() > G3.number_of_edges()
 
+    def test_no_selfloops(self):
+        """Navigable small world never generates self-loops."""
+        G = nx.navigable_small_world_graph(3)
+        assert list(nx.selfloop_edges(G)) == []
+
+    @pytest.mark.parametrize("q", [0, 1])
+    def test_singleton(self, q):
+        G = nx.navigable_small_world_graph(1, q=q)
+        assert set(G) == {(0, 0)}
+        assert G.number_of_edges() == 0
+
 
 class TestThresholdedRandomGeometricGraph:
     """Unit tests for :func:`~networkx.thresholded_random_geometric_graph`"""
