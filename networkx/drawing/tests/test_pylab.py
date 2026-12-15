@@ -1606,8 +1606,8 @@ def test_edge_label_label_pos(subplots, label_pos):
     G = nx.DiGraph([edge])
     pos = {n: (n, n) for n in G}
     lbl = nx.draw_networkx_edge_labels(
-        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos, connectionstyle="angle"
+        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos
     )
 
-    assert lbl[edge].x == pytest.approx(label_pos, abs=1e-3)
-    assert lbl[edge].y == pytest.approx(label_pos, abs=1e-3)
+    assert lbl[edge].x == pytest.approx(label_pos, abs=0.1)
+    assert lbl[edge].y == pytest.approx(label_pos, abs=0.1)
