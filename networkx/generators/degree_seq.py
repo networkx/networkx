@@ -463,8 +463,8 @@ def havel_hakimi_graph(deg_sequence, create_using=None):
     successively connecting the node of highest degree to other nodes
     of highest degree, resorting remaining nodes by degree, and
     repeating the process. The resulting graph has a high
-    degree-associativity.  Nodes are labeled 1,.., len(deg_sequence),
-    corresponding to their position in deg_sequence.
+    degree-associativity. Nodes are labeled starting at 0, with node
+    `i` assigned degree `deg_sequence[i]`.
 
     The basic algorithm is from Hakimi [1]_ and was generalized by
     Kleitman and Wang [2]_.
@@ -487,10 +487,10 @@ def havel_hakimi_graph(deg_sequence, create_using=None):
         raise nx.NetworkXError("Directed graphs are not supported")
     num_degs = [[] for i in range(p)]
     dmax, n = 0, 0
-    for d in deg_sequence:
+    for i, d in enumerate(deg_sequence):
         # Process only the non-zero integers
         if d > 0:
-            num_degs[d].append(n)
+            num_degs[d].append(i)
             dmax, n = max(dmax, d), n + 1
     # Return graph if no edges
     if n == 0:

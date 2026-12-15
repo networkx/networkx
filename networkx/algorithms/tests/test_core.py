@@ -42,9 +42,9 @@ class TestCore:
         cls.G = G
 
         # Create the graph H resulting from the degree sequence
-        # [0, 1, 2, 2, 2, 2, 3] when using the Havel-Hakimi algorithm.
+        # [1, 2, 2, 2, 2, 3, 0] when using the Havel-Hakimi algorithm.
 
-        degseq = [0, 1, 2, 2, 2, 2, 3]
+        degseq = [1, 2, 2, 2, 2, 3, 0]
         H = nx.havel_hakimi_graph(degseq)
         mapping = {6: 0, 0: 1, 4: 3, 5: 6, 3: 4, 1: 2, 2: 5}
         cls.H = nx.relabel_nodes(H, mapping)
