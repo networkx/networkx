@@ -555,7 +555,7 @@ def _prominent(k, info, D, nodes, greedy):
 
 
 @nx._dispatchable(edge_attrs="weight")
-def group_closeness_centrality(G, S, weight=None, wf_improved=True):
+def group_closeness_centrality(G, S, weight=None, *, wf_improved=True):
     r"""Compute the group closeness centrality for a group of nodes.
 
     Group closeness centrality of a group of nodes $S$ is a measure
@@ -651,7 +651,7 @@ def group_closeness_centrality(G, S, weight=None, wf_improved=True):
         return 0.0
     if S - G.nodes:  # element(s) of S not in G
         raise nx.NodeNotFound(f"The node(s) {S - G.nodes} are in S but not in G.")
-    if len(G) <= len(S):
+    if len(G) == len(S):
         return 0.0
 
     if G.is_directed():
