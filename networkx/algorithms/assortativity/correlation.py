@@ -76,6 +76,9 @@ def degree_assortativity_coefficient(G, x="out", y="in", weight=None, nodes=None
     """
     if nodes is None:
         nodes = G.nodes
+    else:
+        # Degree lookup and the mixing matrix each iterate over nodes.
+        nodes = list(nodes)
 
     degrees = None
 
