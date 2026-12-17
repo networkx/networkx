@@ -110,8 +110,10 @@ def to_networkx_graph(data, create_using=None, multigraph_input=False):
     if isinstance(data, list | tuple | nx.reportviews.EdgeViewABC | Iterator):
         try:
             return from_edgelist(data, create_using=create_using)
-        except:
-            pass
+        except Exception as err:
+            # Retrying a partially consumed iterator would discard earlier edges.
+            if isinstance(data, Iterator):
+                raise nx.NetworkXError("Input is not a valid edge list") from err
 
     # pygraphviz  agraph
     if hasattr(data, "is_strict"):
