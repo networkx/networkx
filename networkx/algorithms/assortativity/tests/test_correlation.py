@@ -21,6 +21,20 @@ class TestDegreeMixingCorrelation(BaseTestDegreeMixing):
         r = nx.degree_assortativity_coefficient(G, nodes=[1, 2, 4])
         np.testing.assert_almost_equal(r, -1.0, decimal=4)
 
+    def test_degree_assortativity_generator_nodes(self):
+        # gh-9137: single-pass iterables must behave like lists
+        G = self.P4
+        expected = nx.degree_assortativity_coefficient(G, nodes=list(G))
+        assert nx.degree_assortativity_coefficient(
+            G, nodes=(n for n in G)
+        ) == pytest.approx(expected)
+
+        D = nx.DiGraph([(0, 1), (1, 2), (2, 3), (0, 2), (2, 0)])
+        expected = nx.degree_assortativity_coefficient(D, nodes=list(D))
+        assert nx.degree_assortativity_coefficient(
+            D, nodes=(n for n in D)
+        ) == pytest.approx(expected)
+
     def test_degree_assortativity_directed(self):
         r = nx.degree_assortativity_coefficient(self.D)
         np.testing.assert_almost_equal(r, -0.57735, decimal=4)

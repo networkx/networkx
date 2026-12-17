@@ -76,6 +76,10 @@ def degree_assortativity_coefficient(G, x="out", y="in", weight=None, nodes=None
     """
     if nodes is None:
         nodes = G.nodes
+    else:
+        # ``nodes`` is traversed more than once below, so materialize
+        # single-pass iterables such as generators.
+        nodes = list(nodes)
 
     degrees = None
 
