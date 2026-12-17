@@ -555,21 +555,33 @@ def _prominent(k, info, D, nodes, greedy):
 
 
 @nx._dispatchable(edge_attrs="weight")
-def group_closeness_centrality(G, S, weight=None):
+def group_closeness_centrality(G, S, weight=None, *, wf_improved=True):
     r"""Compute the group closeness centrality for a group of nodes.
 
     Group closeness centrality of a group of nodes $S$ is a measure
     of how close the group is to the other nodes in the graph.
+    For directed graphs, this computes the incoming distance to $S$,
+    not the outgoing distance. To use outward distance, act on
+    ``G.reverse()``.
 
     .. math::
 
-       c_{close}(S) = \frac{|V-S|}{\sum_{v \in V-S} d_{S, v}}
+       c_{close}(S) = \frac{n - |S|}{\sum_{v \in R} d_{S, v}}
 
-       d_{S, v} = min_{u \in S} (d_{u, v})
+       d_{S, v} = \min_{u \in S} (d_{v, u})
 
-    where $V$ is the set of nodes, $d_{S, v}$ is the distance of
-    the group $S$ from $v$ defined as above. ($V-S$ is the set of nodes
-    in $V$ that are not in $S$).
+    where $R$ is the set of nodes in $G$ (including $S$) that can reach
+    at least one node in $S$, $n = |R|$, and $d_{S, v}$ is the incoming
+    distance from node $v$ to group $S$.
+
+    Following Wasserman and Faust (as in :func:`closeness_centrality`),
+    when ``wf_improved=True`` the value for graphs with unreachable nodes
+    is scaled by the fraction of non-group nodes that can reach $S$.
+    Letting $N$ denote the total number of nodes in $G$,
+
+    .. math::
+
+       c_{WF}(S) = \frac{n - |S|}{N - |S|} \frac{n - |S|}{\sum_{v \in R} d_{S, v}}
 
     Parameters
     ----------
@@ -584,6 +596,12 @@ def group_closeness_centrality(G, S, weight=None):
        If None, all edge weights are considered equal.
        Otherwise holds the name of the edge attribute used as weight.
        The weight of an edge is treated as the length or distance between the two sides.
+
+    wf_improved : bool, optional (default=True)
+       If True, scale by the fraction of non-group nodes that can reach ``S``.
+       This gives the Wasserman and Faust improved formula. For connected
+       (or strongly connected directed) graphs it is the same as the
+       original formula.
 
     Raises
     ------
@@ -606,14 +624,11 @@ def group_closeness_centrality(G, S, weight=None):
 
     Higher values of closeness indicate greater centrality.
 
-    It is assumed that 1 / 0 is 0 (required in the case of directed graphs,
-    or when a shortest path length is 0).
+    It is assumed that 1 / 0 is 0 (required in the case of isolated nodes,
+    empty groups, or when a shortest path length is 0).
 
     The number of nodes in the group must be a maximum of ``N - 1`` where ``N``
     is the total number of nodes in the graph.
-
-    For directed graphs, the incoming distance is utilized here. To use the
-    outward distance, act on `G.reverse()`.
 
     For weighted graphs the edge weights must be greater than zero.
     Zero edge weights can produce an infinite number of equal length
@@ -631,23 +646,25 @@ def group_closeness_centrality(G, S, weight=None):
        WWWConference Proceedings, 2014. 689-694.
        https://doi.org/10.1145/2567948.2579356
     """
+    S = set(S)  # set of nodes in group S
+    if not S:
+        return 0.0
+    if S - G.nodes:  # element(s) of S not in G
+        raise nx.NodeNotFound(f"The node(s) {S - G.nodes} are in S but not in G.")
+    if len(G) == len(S):
+        return 0.0
+
     if G.is_directed():
         G = G.reverse()  # reverse view
-    closeness = 0  # initialize to 0
-    V = set(G)  # set of nodes in G
-    S = set(S)  # set of nodes in group S
-    V_S = V - S  # set of nodes in V but not S
-    shortest_path_lengths = nx.multi_source_dijkstra_path_length(G, S, weight=weight)
-    # accumulation
-    for v in V_S:
-        try:
-            closeness += shortest_path_lengths[v]
-        except KeyError:  # no path exists
-            closeness += 0
-    try:
-        closeness = len(V_S) / closeness
-    except ZeroDivisionError:  # 1 / 0 assumed as 0
-        closeness = 0
+    spl_S = nx.multi_source_dijkstra_path_length(G, S, weight=weight)
+    distance = sum(spl_S.values())
+
+    if distance == 0:
+        return 0.0  # isolated node(s) have zero centrality
+    n_reachable = len(spl_S) - len(S)
+    closeness = n_reachable / distance
+    if wf_improved:
+        closeness *= n_reachable / (len(G) - len(S))
     return closeness
 
 
