@@ -319,3 +319,20 @@ def test_to_networkx_graph_non_edgelist():
     invalid_edgelist = [1, 2, 3]
     with pytest.raises(nx.NetworkXError, match="Input is not a valid edge list"):
         nx.to_networkx_graph(invalid_edgelist)
+
+
+@pytest.mark.parametrize("tail", [[], [("c", "d")]])
+def test_invalid_edge_iterator(tail):
+    edges = iter([("a", "b"), (), *tail])
+    with pytest.raises(nx.NetworkXError, match="Input is not a valid edge list"):
+        nx.Graph(edges)
+
+
+def test_edge_iterator_error():
+    def edges():
+        yield (0, 1)
+        raise OSError("read failed")
+
+    with pytest.raises(nx.NetworkXError) as exc:
+        nx.Graph(edges())
+    assert isinstance(exc.value.__cause__, OSError)
