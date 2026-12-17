@@ -202,6 +202,14 @@ class TestMappedQueue:
         removed = q.update(0, 35)
         assert q.heap == h_updated
 
+    def test_update_duplicate(self):
+        h = [1, 2, 3, 4]
+        q = self._make_mapped_queue(h)
+        with pytest.raises(ValueError, match="already in the queue"):
+            q.update(2, 3)
+        self._check_map(q)
+        assert len(q) == 4
+
 
 class TestMappedDict(TestMappedQueue):
     def _make_mapped_queue(self, h):
