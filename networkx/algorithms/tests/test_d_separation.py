@@ -163,6 +163,26 @@ def test_asia_graph_dsep(asia_graph):
     )
 
 
+def test_layered_dag_dsep():
+    """Layered DAG where every x-to-y path passes through z.
+
+    Regression test: nodes must be marked visited when enqueued, not
+    when dequeued, or this graph shape enqueues the same traversal
+    states exponentially many times.
+    """
+    G = nx.DiGraph()
+    previous = ["x"]
+    for i in range(16):
+        current = [(i, 0), (i, 1)]
+        G.add_edges_from((u, v) for u in previous for v in current)
+        previous = current
+    G.add_edges_from((u, "z") for u in previous)
+    G.add_edge("z", "y")
+
+    assert nx.is_d_separator(G, {"x"}, {"y"}, {"z"})
+    assert not nx.is_d_separator(G, {"x"}, {"y"}, set())
+
+
 def test_undirected_graphs_are_not_supported():
     """
     Test that undirected graphs are not supported.

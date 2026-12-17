@@ -299,7 +299,10 @@ def is_d_separator(G, x, y, z):
 
     # contains <- and - edges from starting node T
     backward_deque = deque(x)
-    backward_visited = set()
+    # Mark nodes as visited when they are enqueued, not when they are
+    # dequeued. Otherwise the same node can be enqueued many times
+    # (exponentially often on layered DAGs) before it is first processed.
+    backward_visited = set(x)
 
     ancestors_or_z = set().union(*[nx.ancestors(G, node) for node in x]) | z | x
 
@@ -313,9 +316,13 @@ def is_d_separator(G, x, y, z):
                 continue
 
             # add <- edges to backward deque
-            backward_deque.extend(G.pred[node].keys() - backward_visited)
+            new_backward = G.pred[node].keys() - backward_visited
+            backward_visited.update(new_backward)
+            backward_deque.extend(new_backward)
             # add -> edges to forward deque
-            forward_deque.extend(G.succ[node].keys() - forward_visited)
+            new_forward = G.succ[node].keys() - forward_visited
+            forward_visited.update(new_forward)
+            forward_deque.extend(new_forward)
 
         if forward_deque:
             node = forward_deque.popleft()
@@ -326,10 +333,14 @@ def is_d_separator(G, x, y, z):
             # Consider if -> node <- is opened due to ancestor of node in z
             if node in ancestors_or_z:
                 # add <- edges to backward deque
-                backward_deque.extend(G.pred[node].keys() - backward_visited)
+                new_backward = G.pred[node].keys() - backward_visited
+                backward_visited.update(new_backward)
+                backward_deque.extend(new_backward)
             if node not in z:
                 # add -> edges to forward deque
-                forward_deque.extend(G.succ[node].keys() - forward_visited)
+                new_forward = G.succ[node].keys() - forward_visited
+                forward_visited.update(new_forward)
+                forward_deque.extend(new_forward)
 
     return True
 
