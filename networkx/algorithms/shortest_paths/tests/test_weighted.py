@@ -623,6 +623,13 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         )
         pytest.raises(nx.NetworkXUnbounded, nx.goldberg_radzik, G, 1)
 
+    def test_find_negative_cycle_check_zero_weight_cycle(self):
+        # A zero-weight cycle is not a negative cycle.
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 1), (1, 0, -1)])
+        with pytest.raises(nx.NetworkXError, match="No negative cycles detected"):
+            nx.find_negative_cycle(G, 0)
+
     def test_find_negative_cycle_inner_reports_non_cycle_node(self):
         G = nx.DiGraph()
         G.add_weighted_edges_from(
