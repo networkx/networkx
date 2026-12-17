@@ -1,8 +1,10 @@
+from collections import deque
 from itertools import combinations
 
 import pytest
 
 import networkx as nx
+from networkx.algorithms import d_separation
 
 
 def path_graph():
@@ -237,6 +239,37 @@ def test_nondisjoint_node_sets_raise_error(collider_graph):
         nx.is_minimal_d_separator(collider_graph, 0, 1, set(), included=0)
     with pytest.raises(nx.NetworkXError):
         nx.is_minimal_d_separator(collider_graph, 1, 0, set(), included=0)
+
+
+def test_is_d_separator_visits_each_node_at_most_once(monkeypatch):
+    """gh-9132: queued nodes must be marked visited on insertion.
+
+    On a layered DAG, marking nodes visited only when they are popped lets
+    them be enqueued once per path, which grows exponentially with the
+    number of layers.
+    """
+
+    class CountingDeque(deque):
+        removals = 0
+
+        def popleft(self):
+            CountingDeque.removals += 1
+            return super().popleft()
+
+    G = nx.DiGraph()
+    previous = ["x"]
+    for i in range(16):
+        current = [(i, 0), (i, 1)]
+        G.add_edges_from((u, v) for u in previous for v in current)
+        previous = current
+    G.add_edges_from((u, "z") for u in previous)
+    G.add_edge("z", "y")
+
+    monkeypatch.setattr(d_separation, "deque", CountingDeque)
+    CountingDeque.removals = 0
+    assert nx.is_d_separator(G, {"x"}, {"y"}, {"z"}) is True
+    # Linear in the number of nodes (66 for this graph), not exponential.
+    assert CountingDeque.removals <= 4 * len(G)
 
 
 def test_is_minimal_d_separator(

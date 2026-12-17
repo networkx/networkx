@@ -294,42 +294,48 @@ def is_d_separator(G, x, y, z):
         raise nx.NetworkXError("graph should be directed acyclic")
 
     # contains -> and <-> edges from starting node T
-    forward_deque = deque([])
+    forward_deque = deque()
     forward_visited = set()
 
     # contains <- and - edges from starting node T
     backward_deque = deque(x)
-    backward_visited = set()
+    backward_visited = set(x)
 
     ancestors_or_z = set().union(*[nx.ancestors(G, node) for node in x]) | z | x
 
     while forward_deque or backward_deque:
         if backward_deque:
             node = backward_deque.popleft()
-            backward_visited.add(node)
             if node in y:
                 return False
             if node in z:
                 continue
 
             # add <- edges to backward deque
-            backward_deque.extend(G.pred[node].keys() - backward_visited)
+            new_nodes = G.pred[node].keys() - backward_visited
+            backward_visited.update(new_nodes)
+            backward_deque.extend(new_nodes)
             # add -> edges to forward deque
-            forward_deque.extend(G.succ[node].keys() - forward_visited)
+            new_nodes = G.succ[node].keys() - forward_visited
+            forward_visited.update(new_nodes)
+            forward_deque.extend(new_nodes)
 
         if forward_deque:
             node = forward_deque.popleft()
-            forward_visited.add(node)
             if node in y:
                 return False
 
             # Consider if -> node <- is opened due to ancestor of node in z
             if node in ancestors_or_z:
                 # add <- edges to backward deque
-                backward_deque.extend(G.pred[node].keys() - backward_visited)
+                new_nodes = G.pred[node].keys() - backward_visited
+                backward_visited.update(new_nodes)
+                backward_deque.extend(new_nodes)
             if node not in z:
                 # add -> edges to forward deque
-                forward_deque.extend(G.succ[node].keys() - forward_visited)
+                new_nodes = G.succ[node].keys() - forward_visited
+                forward_visited.update(new_nodes)
+                forward_deque.extend(new_nodes)
 
     return True
 
