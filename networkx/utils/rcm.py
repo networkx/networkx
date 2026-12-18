@@ -2,9 +2,6 @@
 Cuthill-McKee ordering of graph nodes to produce sparse matrices
 """
 
-from collections import deque
-from operator import itemgetter
-
 import networkx as nx
 
 from ..utils import arbitrary_element
@@ -53,7 +50,14 @@ def cuthill_mckee_ordering(G, heuristic=None):
 
     Notes
     -----
-    The optimal solution the bandwidth reduction is NP-complete [2]_.
+    The bandwidth minimization problem is NP-complete [2]_, so finding an
+    ordering of minimum bandwidth is intractable in general.
+
+    When `heuristic` is None (the default), a node from a pseudo-peripheral
+    pair is used as the starting node of each connected component. It is
+    found by the George-Liu algorithm [3]_, so the default ordering is the
+    CM-GL variant rather than the original Cuthill-McKee algorithm [1]_,
+    which does not prescribe a pseudo-peripheral starting node.
 
 
     References
@@ -61,12 +65,26 @@ def cuthill_mckee_ordering(G, heuristic=None):
     .. [1] E. Cuthill and J. McKee.
        Reducing the bandwidth of sparse symmetric matrices,
        In Proc. 24th Nat. Conf. ACM, pages 157-172, 1969.
-       http://doi.acm.org/10.1145/800195.805928
-    .. [2]  Steven S. Skiena. 1997. The Algorithm Design Manual.
-       Springer-Verlag New York, Inc., New York, NY, USA.
+       https://doi.org/10.1145/800195.805928
+    .. [2] C. H. Papadimitriou.
+       The NP-completeness of the bandwidth minimization problem,
+       Computing, 16(3), pages 263-270, 1976.
+       https://doi.org/10.1007/BF02280884
+    .. [3] A. George and J. W.-H. Liu.
+       An Implementation of a Pseudoperipheral Node Finder,
+       ACM Transactions on Mathematical Software, 5(3), pages 284-295, 1979.
+       https://doi.org/10.1145/355841.355845
     """
+    degree = dict(G.degree())
     for c in nx.connected_components(G):
-        yield from connected_cuthill_mckee_ordering(G.subgraph(c), heuristic)
+        if heuristic is None:
+            # Only used to select the starting node; the traversal below runs
+            # on G directly because a component has no edges leaving it.
+            start = arbitrary_element(G.subgraph(c))
+            start = _pseudo_peripheral_node(G, start, degree)
+        else:
+            start = heuristic(G.subgraph(c))
+        yield from _cuthill_mckee_bfs(G, start, degree)
 
 
 def reverse_cuthill_mckee_ordering(G, heuristic=None):
@@ -111,49 +129,100 @@ def reverse_cuthill_mckee_ordering(G, heuristic=None):
 
     Notes
     -----
-    The optimal solution the bandwidth reduction is NP-complete [2]_.
+    The bandwidth minimization problem is NP-complete [2]_, so finding an
+    ordering of minimum bandwidth is intractable in general.
+
+    When `heuristic` is None (the default), a node from a pseudo-peripheral
+    pair is used as the starting node of each connected component. It is
+    found by the George-Liu algorithm [3]_, so the default ordering is the
+    CM-GL variant rather than the original Cuthill-McKee algorithm [1]_,
+    which does not prescribe a pseudo-peripheral starting node.
+
 
     References
     ----------
     .. [1] E. Cuthill and J. McKee.
        Reducing the bandwidth of sparse symmetric matrices,
-       In Proc. 24th Nat. Conf. ACM, pages 157-72, 1969.
-       http://doi.acm.org/10.1145/800195.805928
-    .. [2]  Steven S. Skiena. 1997. The Algorithm Design Manual.
-       Springer-Verlag New York, Inc., New York, NY, USA.
+       In Proc. 24th Nat. Conf. ACM, pages 157-172, 1969.
+       https://doi.org/10.1145/800195.805928
+    .. [2] C. H. Papadimitriou.
+       The NP-completeness of the bandwidth minimization problem,
+       Computing, 16(3), pages 263-270, 1976.
+       https://doi.org/10.1007/BF02280884
+    .. [3] A. George and J. W.-H. Liu.
+       An Implementation of a Pseudoperipheral Node Finder,
+       ACM Transactions on Mathematical Software, 5(3), pages 284-295, 1979.
+       https://doi.org/10.1145/355841.355845
     """
     return reversed(list(cuthill_mckee_ordering(G, heuristic=heuristic)))
 
 
 def connected_cuthill_mckee_ordering(G, heuristic=None):
     # the cuthill mckee algorithm for connected graphs
+    degree = dict(G.degree())
     if heuristic is None:
-        start = pseudo_peripheral_node(G)
+        start = _pseudo_peripheral_node(G, arbitrary_element(G), degree)
     else:
         start = heuristic(G)
+    yield from _cuthill_mckee_bfs(G, start, degree)
+
+
+def _cuthill_mckee_bfs(G, start, degree):
+    # Breadth-first traversal from `start`. The unvisited neighbors of each
+    # node are queued in nondecreasing degree order. `degree` maps every node
+    # of G to its degree; working with plain dicts and sets avoids going
+    # through the DegreeView machinery for every node of the traversal.
+    adj = G._adj
     visited = {start}
-    queue = deque([start])
-    while queue:
-        parent = queue.popleft()
+    order = [start]
+    i = 0
+    while i < len(order):
+        parent = order[i]
+        i += 1
         yield parent
-        nd = sorted(G.degree(set(G[parent]) - visited), key=itemgetter(1))
-        children = [n for n, d in nd]
+        # The generator keeps the set from being pre-sized (as set(dict) is),
+        # which preserves the order in which equal-degree neighbors are queued
+        # compared to the previous implementation.
+        neighbors = set(n for n in adj[parent])  # noqa: C401
+        children = sorted(neighbors - visited, key=degree.__getitem__)
         visited.update(children)
-        queue.extend(children)
+        order.extend(children)
 
 
 def pseudo_peripheral_node(G):
     # helper for cuthill-mckee to find a node in a "pseudo peripheral pair"
     # to use as good starting node
-    u = arbitrary_element(G)
-    lp = 0
+    return _pseudo_peripheral_node(G, arbitrary_element(G), dict(G.degree()))
+
+
+def _pseudo_peripheral_node(G, u, degree):
+    # George-Liu pseudoperipheral node finder starting from `u`.
+    # Equivalent to iterating nx.shortest_path_length(G, v) and picking the
+    # minimum-degree node of the last BFS level, without materializing the
+    # distance dict for every visited node.
+    adj = G._adj
     v = u
+    lp = 0
     while True:
-        spl = nx.shortest_path_length(G, v)
-        l = max(spl.values())
+        visited = {v}
+        mark = visited.add
+        level = [v]
+        l = 0
+        while True:
+            nextlevel = []
+            append = nextlevel.append
+            for node in level:
+                for nbr in adj[node]:
+                    if nbr not in visited:
+                        mark(nbr)
+                        append(nbr)
+            if not nextlevel:
+                break
+            level = nextlevel
+            l += 1
         if l <= lp:
-            break
+            return v
         lp = l
-        farthest = (n for n, dist in spl.items() if dist == l)
-        v, deg = min(G.degree(farthest), key=itemgetter(1))
-    return v
+        # `level` lists the farthest nodes in BFS discovery order, which is
+        # the same tie-breaking order as the distance dict of nx.shortest_path_length.
+        v = min(level, key=degree.__getitem__)
