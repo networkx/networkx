@@ -227,6 +227,7 @@ def steiner_tree(G, terminal_nodes, weight="weight", method=None):
 
     ValueError
         If the specified `method` is not supported.
+        If there are fewer than 2 terminal nodes
 
     NetworkXError
         If ``method=kou`` and `G` is not connected
@@ -263,6 +264,11 @@ def steiner_tree(G, terminal_nodes, weight="weight", method=None):
         algo = ALGORITHMS[method]
     except KeyError as e:
         raise ValueError(f"{method} is not a valid choice for an algorithm.") from e
+
+    if len(terminal_nodes) < 2:
+        raise ValueError(
+            "The steiner tree problem with fewer than 2 terminal nodes is not well defined"
+        )
 
     edges = algo(G, terminal_nodes, weight)
     # For multigraph we should add the minimal weight edge keys
