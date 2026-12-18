@@ -640,6 +640,24 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         # _inner_bellman_ford returns node 3 as node revealing the negative cycle
         assert nx.find_negative_cycle(G, 0) == [0, 2, 1, 0]
 
+    def test_find_negative_cycle_with_zero_weight_cycle_present(self):
+        # gh- zero weight cycle reported when negative weight found
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [
+                (1, 0, 1),  # 0-weight 2-path to increase count_v for v=1
+                (0, 2, -1),
+                (1, 2, 1),  # zero weight cycle [1, 2, 3, 1]
+                (2, 3, 3),
+                (3, 1, -4),
+                (3, 5, 1),  # negative weight cycle [1, 0, 2, 3, 5, 1] or w/o 0
+                (5, 1, -100),
+                (5, 4, 1),  # 2 outs from 5. Not sure why this is needed but it is
+            ]
+        )
+        cycle = nx.find_negative_cycle(G, 0)
+        assert nx.path_weight(G, cycle, "weight") < 0
+
     def test_find_negative_cycle_longer_cycle(self):
         G = nx.cycle_graph(5, create_using=nx.DiGraph())
         nx.add_cycle(G, [3, 5, 6, 7, 8, 9])
