@@ -22,10 +22,17 @@ def weighted_G():
 
 class TestBetweennessCentrality:
     def test_weight_function_returning_none_skips_edge(self):
-        G = nx.path_graph(3)
-        hide = lambda u, v, d: None if {u, v} == {1, 2} else 1
-        bc = nx.betweenness_centrality(G, weight=hide, normalized=False)
-        assert bc == {0: 0.0, 1: 0.0, 2: 0.0}
+        G = nx.path_graph(4)
+
+        def hide_edge(u, v, d):
+            return None if {u, v} == {0, 1} else 1
+
+        H = G.copy()
+        H.remove_edge(0, 1)
+        expected = nx.betweenness_centrality(H, weight="weight", normalized=False)
+        assert expected == {0: 0.0, 1: 0.0, 2: 1.0, 3: 0.0}
+        actual = nx.betweenness_centrality(G, weight=hide_edge, normalized=False)
+        assert actual == expected
 
     def test_K5(self):
         """Betweenness centrality: K5"""
