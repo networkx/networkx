@@ -623,6 +623,41 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         )
         pytest.raises(nx.NetworkXUnbounded, nx.goldberg_radzik, G, 1)
 
+    def test_find_negative_cycle_check_zero_weight_cycle(self):
+        # A zero-weight cycle is not a negative cycle.
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 1), (1, 0, -1)])
+        with pytest.raises(nx.NetworkXError, match="No negative cycles detected"):
+            nx.find_negative_cycle(G, 0)
+
+    def test_find_negative_cycle_inner_reports_non_cycle_node(self):
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [(1, 0, -1), (0, 3, -1), (2, 3, -1), (0, 2, -1), (2, 1, -1)]
+        )
+        with pytest.raises(nx.NetworkXUnbounded, match="Negative cycle"):
+            nx.bellman_ford_path_length(G, 0, 1)
+        # _inner_bellman_ford returns node 3 as node revealing the negative cycle
+        assert nx.find_negative_cycle(G, 0) == [0, 2, 1, 0]
+
+    def test_find_negative_cycle_with_zero_weight_cycle_present(self):
+        # gh- zero weight cycle reported when negative weight found
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [
+                (1, 0, 1),  # 0-weight 2-path to increase count_v for v=1
+                (0, 2, -1),
+                (1, 2, 1),  # zero weight cycle [1, 2, 3, 1]
+                (2, 3, 3),
+                (3, 1, -4),
+                (3, 5, 1),  # negative weight cycle [1, 0, 2, 3, 5, 1] or w/o 0
+                (5, 1, -100),
+                (5, 4, 1),  # 2 outs from 5. Not sure why this is needed but it is
+            ]
+        )
+        cycle = nx.find_negative_cycle(G, 0)
+        assert nx.path_weight(G, cycle, "weight") < 0
+
     def test_find_negative_cycle_longer_cycle(self):
         G = nx.cycle_graph(5, create_using=nx.DiGraph())
         nx.add_cycle(G, [3, 5, 6, 7, 8, 9])
