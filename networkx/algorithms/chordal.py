@@ -356,11 +356,14 @@ def _find_chordality_breaker(G, s=None, treewidth_bound=sys.maxsize):
 @not_implemented_for("directed")
 @nx._dispatchable(returns_graph=True)
 def complete_to_chordal_graph(G):
-    """Return a copy of G completed to a chordal graph
+    """Return a copy of `G` completed to a chordal graph
 
-    Adds edges to a copy of G to create a chordal graph. A graph G=(V,E) is
-    called chordal if for each cycle with length bigger than 3, there exist
+    Adds edges to a copy of `G` to create a chordal graph. A graph $G=(V,E)$ is
+    chordal [1]_ if for each cycle with length bigger than 3, there exist
     two non-adjacent nodes connected by an edge (called a chord).
+
+    If `G` is chordal, then the returned graph `H` is a copy of `G`, and
+    the returned ordering in `alpha` is a perfect elimination ordering.
 
     Parameters
     ----------
@@ -370,32 +373,61 @@ def complete_to_chordal_graph(G):
     Returns
     -------
     H : NetworkX graph
-        The chordal enhancement of G
-    alpha : Dictionary
-            The elimination ordering of nodes of G
+        The chordal enhancement of `G`. If `G` is chordal, `H` is an
+        unmodified copy of `G`.
+    alpha : dict
+        The elimination ordering of nodes of `G`. If `G` is chordal, then the
+        returned ordering in `alpha` is a perfect elimination ordering.
+        Otherwise, the ordering in `alpha` is a minimal elimination ordering.
 
     Notes
     -----
     There are different approaches to calculate the chordal
     enhancement of a graph. The algorithm used here is called
-    MCS-M and gives at least minimal (local) triangulation of graph. Note
+    MCS-M [2]_ and gives a minimal (local) triangulation of graph. Note
     that this triangulation is not necessarily a global minimum.
-
-    https://en.wikipedia.org/wiki/Chordal_graph
 
     Self loops are ignored.
 
     References
     ----------
-    .. [1] Berry, Anne & Blair, Jean & Heggernes, Pinar & Peyton, Barry. (2004)
+    .. [1] https://en.wikipedia.org/wiki/Chordal_graph
+    .. [2] Berry, Anne & Blair, Jean & Heggernes, Pinar & Peyton, Barry. (2004)
            Maximum Cardinality Search for Computing Minimal Triangulations of
            Graphs.  Algorithmica. 39. 287-298. 10.1007/s00453-004-1084-3.
 
     Examples
     --------
-    >>> from networkx.algorithms.chordal import complete_to_chordal_graph
-    >>> G = nx.wheel_graph(10)
+    >>> G = nx.cycle_graph(5)
+    >>> nx.is_chordal(G)
+    False
     >>> H, alpha = complete_to_chordal_graph(G)
+    >>> nx.is_chordal(H)
+    True
+    >>> sorted(set(H.edges) - set(G.edges))
+    [(1, 4), (2, 4)]
+
+    The returned ordering is a minimal elimination ordering of `G`, and a
+    perfect elimination ordering of the chordal enhancement graph `H`
+
+    >>> elimination_ordering = sorted(alpha, key=alpha.get)
+    >>> for n in elimination_ordering:
+    ...     H.remove_node(n)
+    ...     assert nx.is_chordal(H)
+
+    If the input graph `G` is chordal, then the returned graph `H` is an
+    unmodified copy of `G`, and the ordering in `alpha` is a perfect elimination
+    ordering of `G`
+
+    >>> G = nx.complete_graph(5)
+    >>> nx.is_chordal(G)
+    True
+    >>> H, alpha = complete_to_chordal_graph(G)
+    >>> nx.utils.graphs_equal(G, H)
+    True
+    >>> for n in elimination_ordering:
+    ...     H.remove_node(n)
+    ...     assert nx.is_chordal(H)
     """
     H = G.copy()
     alpha = {node: 0 for node in H}
