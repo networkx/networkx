@@ -877,7 +877,7 @@ class GEXFReader(GEXF):
 
         # timeformat
         self.timeformat = graph_xml.get("timeformat")
-        if self.timeformat == "date":
+        if self.timeformat in ("date", "dateTime"):
             self.timeformat = "string"
 
         # node and edge attributes
@@ -1040,14 +1040,18 @@ class GEXFReader(GEXF):
                 data["slices"].append((start, end))
         return data
 
+    def _decode_time(self, value):
+        if value is None:
+            return None
+        return self.python_type[self.timeformat](value)
+
     def add_spells(self, data, node_or_edge_xml):
         spells_element = node_or_edge_xml.find(f"{{{self.NS_GEXF}}}spells")
         if spells_element is not None:
             data["spells"] = []
-            ttype = self.timeformat
             for s in spells_element.findall(f"{{{self.NS_GEXF}}}spell"):
-                start = self.python_type[ttype](s.get("start"))
-                end = self.python_type[ttype](s.get("end"))
+                start = self._decode_time(s.get("start"))
+                end = self._decode_time(s.get("end"))
                 data["spells"].append((start, end))
         return data
 
@@ -1125,9 +1129,8 @@ class GEXFReader(GEXF):
                 if gexf_keys[key]["mode"] == "dynamic":
                     # for dynamic graphs use list of three-tuples
                     # [(value1,start1,end1), (value2,start2,end2), etc]
-                    ttype = self.timeformat
-                    start = self.python_type[ttype](a.get("start"))
-                    end = self.python_type[ttype](a.get("end"))
+                    start = self._decode_time(a.get("start"))
+                    end = self._decode_time(a.get("end"))
                     if title in attr:
                         attr[title].append((value, start, end))
                     else:
