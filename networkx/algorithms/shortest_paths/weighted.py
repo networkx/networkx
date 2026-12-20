@@ -2280,15 +2280,13 @@ def find_negative_cycle(G, source, weight="weight"):
 
     # negative cycle detected... find it
     pairwise = nx.utils.pairwise
-    neg_cycle = []
-    stack = [(v, list(pred[v]))]
-    seen = {v}
-    while stack:
-        node, preds = stack[-1]
-        # look for cycles
-        for n, _ in stack:
-            if n in preds:
-                # find a repeated node in current neg_cycle (reversed)
+    node, preds = v, list(pred[v])
+    neg_cycle = {}
+    while True:
+        # look for cycles. Note: node not in preds b/c loops found when v has loop.
+        for n in preds:
+            if n in neg_cycle:
+                # found a repeated node in current neg_cycle. Find cycle (reversed)
                 trim_cycle = [n, node]
                 for u in reversed(neg_cycle):
                     trim_cycle.append(u)
@@ -2300,18 +2298,15 @@ def find_negative_cycle(G, source, weight="weight"):
         # no negative cycles. Continue DFS
         if preds:
             nbr = preds.pop()
-            if nbr not in seen:
-                stack.append((nbr, list(pred[nbr])))
-                neg_cycle.append(node)
-                seen.add(nbr)
+            if nbr not in neg_cycle:
+                neg_cycle[node] = preds
+                node, preds = nbr, list(pred[nbr])
         else:
-            stack.pop()
-            seen.remove(node)
             if neg_cycle:
-                neg_cycle.pop()
+                node, preds = neg_cycle.popitem()
             else:
-                # should not reach here. please report
-                raise nx.NetworkXError("Negative cycle is detected but not found")
+                break
+
     # should not get here... please report
     raise nx.NetworkXUnbounded("negative cycle detected but not identified")
 

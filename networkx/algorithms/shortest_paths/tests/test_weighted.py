@@ -640,8 +640,16 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         # _inner_bellman_ford returns node 3 as node revealing the negative cycle
         assert nx.find_negative_cycle(G, 0) == [0, 2, 1, 0]
 
+    def test_find_negative_cycle_seen_node_not_revisited(self):
+        # gh-9145 zero weight cycle reported when negative weight found
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [(0, 1, 0), (0, 3, -1), (2, 0, 0), (3, 0, 1), (3, 1, 0), (3, 2, -1)]
+        )  # 2-edge zero-weight (3, 0, 3) puts 3 in `seen`. It must be removed.
+        assert nx.find_negative_cycle(G, 0) == [0, 3, 2, 0]
+
     def test_find_negative_cycle_with_zero_weight_cycle_present(self):
-        # gh- zero weight cycle reported when negative weight found
+        # gh-9145 zero weight cycle reported when negative weight found
         G = nx.DiGraph()
         G.add_weighted_edges_from(
             [
