@@ -60,7 +60,8 @@ def _weight_function(G, weight):
         This function returns a callable that accepts exactly three inputs:
         a node, an node adjacent to the first one, and the edge attribute
         dictionary for the eedge joining those nodes. That function returns
-        a number representing the weight of an edge.
+        a number or None representing the weight of an edge. None indicates
+        a hidden edge.
 
     If `G` is a multigraph, and `weight` is not callable, the
     minimum edge weight over all parallel edges is returned. If any edge
@@ -1322,7 +1323,8 @@ def _bellman_ford(
         The weight of an edge is the value returned by the function. The
         function must accept exactly three positional arguments: the two
         endpoints of an edge and the dictionary of edge attributes for
-        that edge. The function must return a number.
+        that edge. The function must return a number or None to indicate a
+        hidden edge.
 
     pred : dict of lists, optional (default=None)
         dict to store a list of predecessors keyed by that node
@@ -1414,7 +1416,8 @@ def _inner_bellman_ford(
         The weight of an edge is the value returned by the function. The
         function must accept exactly three positional arguments: the two
         endpoints of an edge and the dictionary of edge attributes for
-        that edge. The function must return a number.
+        that edge. The function must return a number or None to indicate a
+        hidden edge.
 
     pred : dict of lists
         dict to store a list of predecessors keyed by that node
@@ -2176,7 +2179,7 @@ def negative_edge_cycle(G, weight="weight", heuristic=True):
         returned by the function. The function must accept exactly three
         positional arguments: the two endpoints of an edge and the
         dictionary of edge attributes for that edge. The function must
-        return a number.
+        return a number or None to indicate a hidden edge.
 
     heuristic : bool
         Determines whether to use a heuristic to early detect negative
@@ -2262,7 +2265,7 @@ def find_negative_cycle(G, source, weight="weight"):
         returned by the function. The function must accept exactly three
         positional arguments: the two endpoints of an edge and the
         dictionary of edge attributes for that edge. The function must
-        return a number.
+        return a number or None to indicate a hidden edge.
 
     Examples
     --------

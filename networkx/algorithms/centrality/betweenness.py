@@ -53,12 +53,16 @@ def betweenness_centrality(
         possible $(s, t)$-pairs in the graph.
 
     weight : None, string, or function, optional (default=None)
-        If ``None``, all edge weights are 1. If a string, this is the name
-        of the edge attribute used as weight. If a function, it takes the
-        two endpoints and the edge attribute dictionary and returns a weight
-        or ``None`` to hide the edge.
-        Weights are used to calculate weighted shortest paths, so they are
-        interpreted as distances.
+        If `None`, all edge weights are 1. If a string, edge weights are
+        accessed via the edge attribute with this key. If no such edge
+        attribute exists, the weight of the edge is assumed to be 1.
+
+        If this is a function, the weight of an edge is the value returned
+        by the function. The function must accept exactly three positional
+        arguments: the two endpoints of an edge and the dictionary of edge
+        attributes for that edge. The function must return a number or `None`
+        to indicate a hidden edge.
+        Weights are interpreted as distances.
 
     endpoints : bool, optional (default=False)
         If `True`, include the endpoints $s$ and $t$ in the shortest path counts.
@@ -281,12 +285,16 @@ def edge_betweenness_centrality(G, k=None, normalized=True, weight=None, seed=No
         possible $(s, t)$-pairs in the graph.
 
     weight : None, string, or function, optional (default=None)
-        If ``None``, all edge weights are 1. If a string, this is the name
-        of the edge attribute used as weight. If a function, it takes the
-        two endpoints and the edge attribute dictionary and returns a weight
-        or ``None`` to hide the edge.
-        Weights are used to calculate weighted shortest paths, so they are
-        interpreted as distances.
+        If `None`, all edge weights are 1. If a string, edge weights are
+        accessed via the edge attribute with this key. If no such edge
+        attribute exists, the weight of the edge is assumed to be 1.
+
+        If this is a function, the weight of an edge is the value returned
+        by the function. The function must accept exactly three positional
+        arguments: the two endpoints of an edge and the dictionary of edge
+        attributes for that edge. The function must return a number or `None`
+        to indicate a hidden edge.
+        Weights are interpreted as distances.
 
     seed : integer, random_state, or None (default)
         Indicator of random number generation state.
@@ -578,7 +586,7 @@ def _add_edge_keys(G, betweenness, weight=None):
     betweenness : dictionary
         Dictionary mapping adjacent node tuples to betweenness centrality values.
 
-    weight : string or function
+    weight : None, string, or function
         See `_weight_function` for details. Defaults to `None`.
 
     Returns
