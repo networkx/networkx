@@ -52,9 +52,11 @@ def betweenness_centrality_subset(G, sources, targets, normalized=False, weight=
         If `True`, the betweenness values are rescaled by dividing by the number of
         possible $(s, t)$-pairs in the graph.
 
-    weight : None or string, optional (default=None)
-        If `None`, all edge weights are 1.
-        Otherwise holds the name of the edge attribute used as weight.
+    weight : None, string, or function, optional (default=None)
+        If ``None``, all edge weights are 1. If a string, this is the name
+        of the edge attribute used as weight. If a function, it takes the
+        two endpoints and the edge attribute dictionary and returns a weight
+        or ``None`` to hide the edge.
         Weights are used to calculate weighted shortest paths, so they are
         interpreted as distances.
 
@@ -148,9 +150,11 @@ def edge_betweenness_centrality_subset(
         If `True`, the betweenness values are rescaled by dividing by the number of
         possible $(s, t)$-pairs in the graph.
 
-    weight : None or string, optional (default=None)
-        If `None`, all edge weights are 1.
-        Otherwise holds the name of the edge attribute used as weight.
+    weight : None, string, or function, optional (default=None)
+        If ``None``, all edge weights are 1. If a string, this is the name
+        of the edge attribute used as weight. If a function, it takes the
+        two endpoints and the edge attribute dictionary and returns a weight
+        or ``None`` to hide the edge.
         Weights are used to calculate weighted shortest paths, so they are
         interpreted as distances.
 
