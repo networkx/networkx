@@ -2306,6 +2306,7 @@ def find_negative_cycle(G, source, weight="weight"):
                 seen.add(nbr)
         else:
             stack.pop()
+            seen.remove(node)
             if neg_cycle:
                 neg_cycle.pop()
             else:
