@@ -299,12 +299,9 @@ def parse_multiline_adjlist(
                     line = line[:p]
                 if line:
                     break
-            vlist = line.rstrip("\n").split(delimiter)
-            numb = len(vlist)
-            if numb < 1:
-                continue  # isolated node
+            vlist = line.rstrip("\n").split(delimiter, 1)
             v = vlist.pop(0)
-            data = "".join(vlist)
+            data = vlist[0] if vlist else ""
             if nodetype is not None:
                 try:
                     v = nodetype(v)

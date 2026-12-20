@@ -277,6 +277,15 @@ class TestMultilineAdjlist:
         assert nodes_equal(list(H), list(G))
         assert edges_equal(list(H.edges()), list(G.edges()))
 
+    @pytest.mark.parametrize("delimiter", [None, " "])
+    def test_multiline_adjlist_edge_data_with_spaces(self, tmp_path, delimiter):
+        G = nx.Graph()
+        G.add_edge(0, 1, name="with space", weight=3)
+        fname = tmp_path / "adjlist.txt"
+        nx.write_multiline_adjlist(G, fname)
+        H = nx.read_multiline_adjlist(fname, delimiter=delimiter, nodetype=int)
+        assert graphs_equal(G, H)
+
     def test_multiline_adjlist_digraph(self, tmp_path):
         G = self.DG
         fname = tmp_path / "adjlist.txt"
