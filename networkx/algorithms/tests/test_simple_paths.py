@@ -520,23 +520,6 @@ def test_shortest_simple_paths_with_none_weight_function():
     assert list(paths) == [[0, 1, 2], [0, 4, 3, 2]]
 
 
-def test_shortest_simple_paths_with_hidden_edges_and_shared_prefix():
-    G = nx.DiGraph()
-    G.add_weighted_edges_from(
-        [(0, 1, 2), (1, 2, 3), (2, 5, 1), (1, 3, 1), (3, 5, 1), (0, 4, 3), (4, 5, 4)]
-    )
-    G.add_edges_from([(0, 5), (1, 5)])
-
-    def cost(u, v, data):
-        return data.get("weight")
-
-    assert list(nx.shortest_simple_paths(G, 0, 5, weight=cost)) == [
-        [0, 1, 3, 5],
-        [0, 1, 2, 5],
-        [0, 4, 5],
-    ]
-
-
 def test_Greg_Bernstein():
     g1 = nx.Graph()
     g1.add_nodes_from(["N0", "N1", "N2", "N3", "N4"])

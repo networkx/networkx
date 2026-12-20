@@ -525,9 +525,7 @@ def shortest_simple_paths(G, source, target, weight=None):
 
         def length_func(path):
             return sum(
-                edge_weight
-                for u, v in pairwise(path)
-                if (edge_weight := wt(u, v, G.get_edge_data(u, v))) is not None
+                wt(u, v, G.get_edge_data(u, v)) for (u, v) in zip(path, path[1:])
             )
 
         shortest_path_func = _bidirectional_dijkstra
