@@ -399,7 +399,7 @@ def edge_betweenness_centrality(G, k=None, normalized=True, weight=None, seed=No
 
 
 def _single_source_shortest_path_basic(G, s):
-    G_adj = G._adj  # For speed-up (as in other algorithms)
+    G_adj = G._adj  # For speed-up
     S = [s]  # nodes in BFS order; also serves as the BFS queue
     P = {}
     for v in G:
