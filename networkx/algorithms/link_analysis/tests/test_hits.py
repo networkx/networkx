@@ -1,3 +1,4 @@
+import warnings
 from functools import partial
 
 import pytest
@@ -68,6 +69,36 @@ class TestHITS:
             assert h[n] == pytest.approx(G.h[n], abs=1e-4)
         for n in G:
             assert a[n] == pytest.approx(G.a[n], abs=1e-4)
+
+    def test_hits_svd_explicit_rng_with_seeded_global_state(self, monkeypatch):
+        # gh-9153: a globally seeded NumPy RNG (e.g. from another test module
+        # collected in the same worker) must not leak into scipy's svds. Newer
+        # SciPy raises a FutureWarning in that case, which the warnings-as-errors
+        # test config turns into a failure. An explicit rng keeps nx.hits()
+        # deterministic and independent of global RNG state.
+        G = self.G
+        np.random.seed(42)
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("error")
+                h, a = nx.hits(G, method="svd")
+        finally:
+            np.random.seed(None)
+        for n in G:
+            assert h[n] == pytest.approx(G.h[n], abs=1e-4)
+            assert a[n] == pytest.approx(G.a[n], abs=1e-4)
+
+        # Also assert that an rng is actually forwarded to svds.
+        captured = {}
+        real_svds = sp.sparse.linalg.svds
+
+        def recording_svds(*args, **kwargs):
+            captured.update(kwargs)
+            return real_svds(*args, **kwargs)
+
+        monkeypatch.setattr(sp.sparse.linalg, "svds", recording_svds)
+        nx.hits(G, method="svd")
+        assert "rng" in captured
 
     def test_empty(self):
         G = nx.Graph()

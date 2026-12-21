@@ -155,7 +155,14 @@ def _hits_svd(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=True):
     if max_iter <= 0:
         raise nx.PowerIterationFailedConvergence(max_iter)
     try:
-        _, _, vt = sp.sparse.linalg.svds(A, k=1, v0=nstart, maxiter=max_iter, tol=tol)
+        # Pass an explicit rng so a globally-seeded NumPy RNG (e.g. set during
+        # test collection or by another library) cannot leak into svds. Newer
+        # SciPy emits a FutureWarning when the global RNG was seeded and no
+        # rng is given; with v0 supplied the decomposition is deterministic,
+        # so the rng value does not affect the result.
+        _, _, vt = sp.sparse.linalg.svds(
+            A, k=1, v0=nstart, maxiter=max_iter, tol=tol, rng=0
+        )
     except sp.sparse.linalg.ArpackNoConvergence as exc:
         raise nx.PowerIterationFailedConvergence(max_iter) from exc
 
