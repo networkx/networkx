@@ -338,3 +338,23 @@ def test__reachable(large_collider_graph):
     ancestors = {"A", "B", "C", "D", "F"}
     assert reachable(g, x, ancestors, {"B"}) == {"B", "F", "D"}
     assert reachable(g, x, ancestors, set()) == ancestors
+
+
+def test_is_d_separator_diamond_chain_no_exponential_blowup():
+    """Verify is_d_separator avoids exponential duplicate visits on diamond chains."""
+    G = nx.DiGraph()
+    k = 40
+    for i in range(k):
+        G.add_edges_from(
+            [
+                (f"a{i}", f"b{i}"),
+                (f"a{i}", f"c{i}"),
+                (f"b{i}", f"a{i + 1}"),
+                (f"c{i}", f"a{i + 1}"),
+            ]
+        )
+    G.add_node("isolated")
+
+    assert nx.is_d_separator(G, {"a0"}, {"isolated"}, set())
+    assert nx.is_d_separator(G, {f"a{k}"}, {"isolated"}, set())
+    assert not nx.is_d_separator(G, {"a0"}, {f"a{k}"}, set())
