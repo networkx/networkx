@@ -510,6 +510,23 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         assert nx.bellman_ford_predecessor_and_distance(G, 0) == ({0: []}, {0: 0})
         assert nx.goldberg_radzik(G, 0) == ({0: None}, {0: 0})
 
+    def test_bellman_ford_weight_function_none(self):
+        G = nx.DiGraph()
+        G.add_edge(0, 0, weight=-1)
+        G.add_edge(0, 1, weight=1)
+        G.add_edge(1, 2, weight=2)
+
+        def myweight(u, v, e_attr):
+            if u == 0 and v == 1:
+                return e_attr["weight"]
+            return None
+
+        pred, dist = nx.bellman_ford_predecessor_and_distance(
+            G, source=0, weight=myweight
+        )
+        assert pred == {0: [], 1: [0]}
+        assert dist == {0: 0, 1: 1}
+
     def test_absent_source_bellman_ford(self):
         # the check is in _bellman_ford; this provides regression testing
         # against later changes to "client" Bellman-Ford functions

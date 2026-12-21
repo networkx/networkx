@@ -1270,12 +1270,15 @@ def bellman_ford_predecessor_and_distance(
     weight = _weight_function(G, weight)
     if G.is_multigraph():
         if any(
-            weight(u, v, {k: d}) < 0
+            (wt := weight(u, v, {k: d})) is not None and wt < 0
             for u, v, k, d in nx.selfloop_edges(G, keys=True, data=True)
         ):
             raise nx.NetworkXUnbounded("Negative cycle detected.")
     else:
-        if any(weight(u, v, d) < 0 for u, v, d in nx.selfloop_edges(G, data=True)):
+        if any(
+            (wt := weight(u, v, d)) is not None and wt < 0
+            for u, v, d in nx.selfloop_edges(G, data=True)
+        ):
             raise nx.NetworkXUnbounded("Negative cycle detected.")
 
     dist = {source: 0}
@@ -1466,7 +1469,10 @@ def _inner_bellman_ford(
         if all(pred_u not in in_q for pred_u in pred[u]):
             dist_u = dist[u]
             for v, e in G_succ[u].items():
-                dist_v = dist_u + weight(u, v, e)
+                wt = weight(u, v, e)
+                if wt is None:
+                    continue
+                dist_v = dist_u + wt
 
                 if dist_v < dist.get(v, inf):
                     # In this conditional branch we are updating the path with v.
@@ -2043,12 +2049,15 @@ def goldberg_radzik(G, source, weight="weight"):
     weight = _weight_function(G, weight)
     if G.is_multigraph():
         if any(
-            weight(u, v, {k: d}) < 0
+            (wt := weight(u, v, {k: d})) is not None and wt < 0
             for u, v, k, d in nx.selfloop_edges(G, keys=True, data=True)
         ):
             raise nx.NetworkXUnbounded("Negative cycle detected.")
     else:
-        if any(weight(u, v, d) < 0 for u, v, d in nx.selfloop_edges(G, data=True)):
+        if any(
+            (wt := weight(u, v, d)) is not None and wt < 0
+            for u, v, d in nx.selfloop_edges(G, data=True)
+        ):
             raise nx.NetworkXUnbounded("Negative cycle detected.")
 
     if len(G) == 1:
