@@ -20,6 +20,14 @@ class TestDegreeMixingCorrelation(BaseTestDegreeMixing):
         G.add_edges_from(edges)
         r = nx.degree_assortativity_coefficient(G, nodes=[1, 2, 4])
         np.testing.assert_almost_equal(r, -1.0, decimal=4)
+        nodes = (n for n in [1, 2, 4])
+        r_gen = nx.degree_assortativity_coefficient(G, nodes=nodes)
+        np.testing.assert_almost_equal(r_gen, -1.0, decimal=4)
+
+    def test_degree_assortativity_directed_generator_nodes(self):
+        nodes = (n for n in self.D.nodes)
+        r = nx.degree_assortativity_coefficient(self.D, nodes=nodes)
+        np.testing.assert_almost_equal(r, -0.57735, decimal=4)
 
     def test_degree_assortativity_directed(self):
         r = nx.degree_assortativity_coefficient(self.D)
@@ -130,6 +138,9 @@ class TestAttributeMixingCorrelation(BaseTestAttributeMixing):
         G.add_edges_from([(0, 1), (2, 3)])
         r = nx.numeric_assortativity_coefficient(G, "size", nodes=[0, 3])
         np.testing.assert_almost_equal(r, 1.0, decimal=4)
+        nodes = (n for n in [0, 3])
+        r_gen = nx.numeric_assortativity_coefficient(G, "size", nodes=nodes)
+        np.testing.assert_almost_equal(r_gen, 1.0, decimal=4)
 
     def test_attribute_assortativity_float(self):
         r = nx.numeric_assortativity_coefficient(self.F, "margin")

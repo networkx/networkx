@@ -76,6 +76,8 @@ def degree_assortativity_coefficient(G, x="out", y="in", weight=None, nodes=None
     """
     if nodes is None:
         nodes = G.nodes
+    else:
+        nodes = set(nodes)
 
     degrees = None
 
@@ -256,6 +258,8 @@ def numeric_assortativity_coefficient(G, attribute, nodes=None):
     """
     if nodes is None:
         nodes = G.nodes
+    else:
+        nodes = set(nodes)
     vals = {G.nodes[n][attribute] for n in nodes}
     mapping = {d: i for i, d in enumerate(vals)}
     M = attribute_mixing_matrix(G, attribute, nodes, mapping)
