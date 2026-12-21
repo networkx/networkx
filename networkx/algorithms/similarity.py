@@ -975,13 +975,28 @@ def optimize_edit_paths(
             return
 
         if not max(len(pending_u), len(pending_v)):
-            # assert not len(pending_g)
-            # assert not len(pending_h)
-            # path completed!
-            # assert matched_cost <= maxcost_value
+            # path completed; a fixed root is matched before the search starts,
+            # so a graph whose only node is that root can still have pending
+            # edges (a self-loop on the root). Finish the edge path using the
+            # remaining edge assignment instead of dropping it.
             nonlocal maxcost_value
+            if pending_g or pending_h:
+                n_g = len(pending_g)
+                n_h = len(pending_h)
+                edge_path = list(matched_gh)
+                for r, c in zip(Ce.lsa_row_ind, Ce.lsa_col_ind):
+                    if r < n_g:
+                        edge_path.append(
+                            (pending_g[r], pending_h[c] if c < n_h else None)
+                        )
+                    elif c < n_h:
+                        edge_path.append((None, pending_h[c]))
+                matched_cost = matched_cost + Ce.ls
+            else:
+                edge_path = matched_gh
+            # assert matched_cost <= maxcost_value
             maxcost_value = min(maxcost_value, matched_cost)
-            yield matched_uv, matched_gh, matched_cost
+            yield matched_uv, edge_path, matched_cost
 
         else:
             edit_ops = get_edit_ops(

@@ -312,6 +312,34 @@ class TestSimilarity:
 
         assert graph_edit_distance(G3, G3) == 0
 
+    @pytest.mark.parametrize("graph_type", (nx.Graph, nx.DiGraph))
+    def test_graph_edit_distance_root_selfloop(self, graph_type):
+        # The fixed root is matched before the search starts. A self-loop on it
+        # is a pending edge even when the root is the only node in the graph.
+        G1 = graph_type()
+        G1.add_node("account")
+        G2 = G1.copy()
+        G2.add_edge("account", "account")
+        roots = ("account", "account")
+
+        assert graph_edit_distance(G1, G2, roots=roots) == 1
+        assert graph_edit_distance(G2, G1, roots=roots) == 1
+
+        node_path, edge_path, cost = next(nx.optimize_edit_paths(G1, G2, roots=roots))
+        assert cost == 1
+        assert node_path == [("account", "account")]
+        assert edge_path == [(None, ("account", "account"))]
+
+        node_path, edge_path, cost = next(nx.optimize_edit_paths(G2, G1, roots=roots))
+        assert cost == 1
+        assert edge_path == [(("account", "account"), None)]
+
+        # Matching self-loops on the root cost nothing and are reported.
+        assert graph_edit_distance(G2, G2.copy(), roots=roots) == 0
+        node_path, edge_path, cost = next(nx.optimize_edit_paths(G2, G2, roots=roots))
+        assert cost == 0
+        assert edge_path == [(("account", "account"), ("account", "account"))]
+
     def test_digraph(self):
         G0 = nx.DiGraph()
         G1 = nx.DiGraph()
