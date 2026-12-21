@@ -14,6 +14,7 @@ def hits(
     normalized=True,
     *,
     method="power_iteration",
+    seed=None,
 ):
     """Returns HITS hubs and authorities values for nodes.
 
@@ -43,6 +44,10 @@ def hits(
        The "svd" method computes the values from the largest singular
        value/vectors of the adjacency matrix using
        ``scipy.sparse.linalg.svds``.
+
+    seed : integer, random_state, or None (default)
+        Indicator of random number generation state.
+        See :ref:`Randomness<randomness>`.
 
     Returns
     -------
@@ -92,7 +97,7 @@ def hits(
     if method == "power_iteration":
         return _hits_power_iteration(G, max_iter, tol, nstart, normalized)
     if method == "svd":
-        return _hits_svd(G, max_iter, tol, nstart, normalized)
+        return _hits_svd(G, max_iter, tol, nstart, normalized, seed=seed)
     raise ValueError(f"method not supported: {method}")
 
 
@@ -142,7 +147,8 @@ def _hits_power_iteration(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=T
     return hubs, authorities
 
 
-def _hits_svd(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=True):
+@nx.utils.np_random_state("seed")
+def _hits_svd(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=True, *, seed=None):
     import numpy as np
     import scipy as sp
 
@@ -155,7 +161,9 @@ def _hits_svd(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=True):
     if max_iter <= 0:
         raise nx.PowerIterationFailedConvergence(max_iter)
     try:
-        _, _, vt = sp.sparse.linalg.svds(A, k=1, v0=nstart, maxiter=max_iter, tol=tol)
+        *_, vt = sp.sparse.linalg.svds(
+            A, k=1, v0=nstart, maxiter=max_iter, tol=tol, rng=seed
+        )
     except sp.sparse.linalg.ArpackNoConvergence as exc:
         raise nx.PowerIterationFailedConvergence(max_iter) from exc
 

@@ -53,7 +53,7 @@ class TestHITS:
 
     @pytest.mark.parametrize(
         "hits_alg",
-        (nx.hits, partial(nx.hits, method="svd"), _hits_python, _hits_svd),
+        (nx.hits, partial(nx.hits, method="svd", seed=14), _hits_python, _hits_svd),
     )
     def test_hits(self, hits_alg):
         G = self.G
