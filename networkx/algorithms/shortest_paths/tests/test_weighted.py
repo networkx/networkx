@@ -501,6 +501,21 @@ class TestMultiSourceDijkstra:
 
 
 class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
+    def test_weight_function_returning_none_skips_edge(self):
+        G = nx.DiGraph([(0, 1), (1, 2), (2, 2)])
+
+        def hide_edge(u, v, d):
+            return None if v == 2 else 1
+
+        distances = {0: 0, 1: 1}
+        bf = nx.bellman_ford_predecessor_and_distance(G, 0, weight=hide_edge)
+        assert bf == ({0: [], 1: [0]}, distances)
+        gr = nx.goldberg_radzik(G, 0, weight=hide_edge)
+        assert gr == ({0: None, 1: 0}, distances)
+        lengths, paths = nx.single_source_bellman_ford(G, 0, weight=hide_edge)
+        assert lengths == distances
+        assert paths == {0: [0], 1: [0, 1]}
+
     def test_single_node_graph(self):
         G = nx.DiGraph()
         G.add_node(0)
@@ -907,6 +922,11 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
 
 
 class TestJohnsonAlgorithm(WeightedTestBase):
+    def test_weight_function_returning_none_skips_edge(self):
+        G = nx.DiGraph([(0, 1), (1, 2)])
+        paths = nx.johnson(G, weight=lambda u, v, d: None if v == 2 else 1)
+        assert paths == {0: {0: [0], 1: [0, 1]}, 1: {1: [1]}, 2: {2: [2]}}
+
     def test_single_node_graph(self):
         G = nx.DiGraph()
         G.add_node(0)
