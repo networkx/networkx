@@ -821,7 +821,10 @@ def held_karp_ascent(G, weight="weight"):
     for k in k_max:
         if len([n for n in k if k.degree(n) == 2]) == G.order():
             # Tour found
-            # TODO: this branch does not restore original_edge_weights of G!
+            for u, v, d in G.edges(data=True):
+                d[weight] = original_edge_weights[(u, v)]
+            for u, v, d in k.edges(data=True):
+                d[weight] = original_edge_weights[(u, v)]
             return k.size(weight), k
 
     # Write the original edge weights back to G and every member of k_max at
