@@ -412,6 +412,7 @@ def edge_betweenness_centrality(G, k=None, normalized=True, weight=None, seed=No
 
 
 def _single_source_shortest_path_basic(G, s):
+    G_adj = G._adj  # For speed-up
     S = []
     P = {}
     for v in G:
@@ -426,7 +427,7 @@ def _single_source_shortest_path_basic(G, s):
         S.append(v)
         Dv = D[v]
         sigmav = sigma[v]
-        for w in G[v]:
+        for w in G_adj[v]:
             if w not in D:
                 Q.append(w)
                 D[w] = Dv + 1
