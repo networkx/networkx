@@ -47,10 +47,12 @@ def group_betweenness_centrality(G, C, normalized=True, weight=None, endpoints=F
        for which group betweenness centrality is to be calculated.
 
     normalized : bool, optional (default=True)
-       If True, group betweenness is normalized by $1/(N_{out}(N_{out}-1))$
+       If True, group betweenness is normalized by $2/(N_{out}(N_{out}-1))$
+       for undirected graphs and $1/(N_{out}(N_{out}-1))$ for directed graphs,
        where $N_{out}$ is the number of nodes in `G` that are not in `C`.
        This ensures the reported value is between 0 and 1.
-       If `endpoints` is True, the normalization uses all nodes in `G`.
+       If `endpoints` is True, the normalization uses all nodes in `G`, i.e.,
+       $2/(N(N-1))$ for undirected graphs and $1/(N(N-1))$ for directed graphs.
        The reported value is then between $2N_{in}/(N-1)$ and 1 where $N_{in}$
        is the number of nodes in `C` and $N$ the number of nodes in `G`.
 
