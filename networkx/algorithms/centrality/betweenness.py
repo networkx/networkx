@@ -1,6 +1,7 @@
 """Betweenness centrality measures."""
 
 import math
+from collections import deque
 from heapq import heappop, heappush
 from itertools import count
 
@@ -400,7 +401,7 @@ def edge_betweenness_centrality(G, k=None, normalized=True, weight=None, seed=No
 
 def _single_source_shortest_path_basic(G, s):
     G_adj = G._adj  # For speed-up
-    S = [s]  # nodes in BFS order; also serves as the BFS queue
+    S = []
     P = {}
     for v in G:
         P[v] = []
@@ -408,18 +409,19 @@ def _single_source_shortest_path_basic(G, s):
     D = {}
     sigma[s] = 1.0
     D[s] = 0
-    for v in S:  # use BFS to find shortest paths; S grows as nodes are found
-        Dv1 = D[v] + 1
+    Q = deque([s])
+    while Q:  # use BFS to find shortest paths
+        v = Q.popleft()
+        S.append(v)
+        Dv = D[v]
         sigmav = sigma[v]
         for w in G_adj[v]:
-            Dw = D.get(w)
-            if Dw is None:  # w found for the first time
-                S.append(w)
-                D[w] = Dv1
-            elif Dw != Dv1:  # not a shortest path to w
-                continue
-            sigma[w] += sigmav  # this is a shortest path, count paths
-            P[w].append(v)  # predecessors
+            if w not in D:
+                Q.append(w)
+                D[w] = Dv + 1
+            if D[w] == Dv + 1:  # this is a shortest path, count paths
+                sigma[w] += sigmav
+                P[w].append(v)  # predecessors
     return S, P, sigma, D
 
 
