@@ -44,6 +44,20 @@ def test_chordal_graph_treewidth_highest_degree_node_not_in_clique():
     assert nx.chordal_graph_treewidth(G) == 4  # len(K5) - 1
 
 
+def test_max_cardinality_search_order():
+    """Each visited node has the most visited neighbors of all unvisited nodes."""
+    G = nx.gnp_random_graph(30, 0.2, seed=42)
+    G.add_edge(3, 3)  # self loops are ignored
+    unvisited = set(G)
+    for v, nbrs in nx.algorithms.chordal._max_cardinality_search(G, 3):
+        count = {n: len(set(G[n]) - unvisited) for n in unvisited}
+        assert nbrs == set(G[v]) - unvisited
+        assert len(nbrs) == max(count.values())
+        assert v == 3 or len(unvisited) < len(G)
+        unvisited.remove(v)
+    assert not unvisited
+
+
 class TestMCS:
     @classmethod
     def setup_class(cls):

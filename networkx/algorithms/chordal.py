@@ -7,6 +7,7 @@ https://en.wikipedia.org/wiki/Chordal_graph
 """
 
 import sys
+from heapq import heappop, heappush
 
 import networkx as nx
 from networkx.algorithms.components import connected_components
@@ -223,18 +224,9 @@ def chordal_graph_cliques(G):
     Self loops are ignored.
     """
     for C in (G.subgraph(c).copy() for c in connected_components(G)):
-        unnumbered = set(C.nodes())
-        v = arbitrary_element(C)
-        unnumbered.remove(v)
-        numbered = {v}
-        clique_wanna_be = {v}
-        while unnumbered:
-            # The node from the unnumbered set with the most connections
-            # to nodes in the numbered set
-            v = max(unnumbered, key=lambda n: len(G._adj[n].keys() & numbered))
-            unnumbered.remove(v)
-            numbered.add(v)
-            new_clique_wanna_be = set(C.neighbors(v)) & numbered
+        clique_wanna_be = set()
+        s = arbitrary_element(C)
+        for v, new_clique_wanna_be in _max_cardinality_search(C, s):
             sg = C.subgraph(new_clique_wanna_be)
             if _is_complete_graph(sg):
                 new_clique_wanna_be.add(v)
@@ -312,6 +304,29 @@ def _find_missing_edge(G):
             return (u, missing.pop())
 
 
+def _max_cardinality_search(G, s):
+    """Visit the nodes of G, starting from s, so that the next node is always
+    one with the most visited neighbors.
+
+    Yields (v, nbrs) where nbrs is the set of neighbors of v visited before v.
+
+    It ignores any self loops.
+    """
+    visited_nbrs = {n: set() for n in G}  # only has unvisited nodes as keys
+    # Ties go to the first node in set order. find_induced_nodes depends on it.
+    order = {n: i for i, n in enumerate(set(G))}
+    heap = [(-1, -1, s)] + [(0, i, n) for n, i in order.items()]
+    while heap:
+        _, _, v = heappop(heap)
+        if v not in visited_nbrs:
+            continue  # outdated entry, v was visited with a higher count
+        yield v, visited_nbrs.pop(v)
+        for u in G[v]:
+            if u in visited_nbrs:
+                visited_nbrs[u].add(v)
+                heappush(heap, (-len(visited_nbrs[u]), order[u], u))
+
+
 def _find_chordality_breaker(G, s=None, treewidth_bound=sys.maxsize):
     """Given a graph G, starts a max cardinality search
     (starting from s if s is given and from an arbitrary node otherwise)
@@ -324,19 +339,10 @@ def _find_chordality_breaker(G, s=None, treewidth_bound=sys.maxsize):
     """
     if len(G) == 0:
         raise nx.NetworkXPointlessConcept("Graph has no nodes.")
-    unnumbered = set(G)
     if s is None:
         s = arbitrary_element(G)
-    unnumbered.remove(s)
-    numbered = {s}
     current_treewidth = -1
-    while unnumbered:  # and current_treewidth <= treewidth_bound:
-        # The node from the unnumbered set with the most connections
-        # to nodes in the numbered set
-        v = max(unnumbered, key=lambda n: len(G._adj[n].keys() & numbered))
-        unnumbered.remove(v)
-        numbered.add(v)
-        clique_wanna_be = set(G[v]) & numbered
+    for v, clique_wanna_be in _max_cardinality_search(G, s):
         sg = G.subgraph(clique_wanna_be)
         if _is_complete_graph(sg):
             # The graph seems to be chordal by now. We update the treewidth

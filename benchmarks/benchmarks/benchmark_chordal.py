@@ -31,3 +31,18 @@ class ChordalBenchmarks:
     def time_is_chordal_cycle_graph(self, num_nodes):
         """Not chordal, finding chordality breaker requires querying whole graph"""
         nx.is_chordal(self.cycle_graph)
+
+
+class SparseChordalBenchmarks:
+    param_names = ["num_nodes"]
+    params = [1000, 4000]
+
+    def setup(self, num_nodes):
+        self.tree = nx.random_labeled_tree(num_nodes, seed=42)
+
+    def time_is_chordal_tree(self, num_nodes):
+        """Every node is visited, each with few neighbors"""
+        nx.is_chordal(self.tree)
+
+    def time_chordal_graph_cliques_tree(self, num_nodes):
+        list(nx.chordal_graph_cliques(self.tree))
