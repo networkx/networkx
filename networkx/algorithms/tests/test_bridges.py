@@ -142,3 +142,30 @@ class TestLocalBridges:
         expected = {(u, v, 6) for u, v in G.edges}
         lb = nx.local_bridges(G, weight=lambda u, v, d: 2)
         assert set(lb) == expected
+
+    @pytest.mark.parametrize("seed", range(10))
+    @pytest.mark.parametrize(
+        "weight",
+        [
+            None,
+            "weight",
+            # hides edges with weight 9
+            lambda u, v, d: None if d["weight"] == 9 else d["weight"],
+        ],
+    )
+    def test_span_matches_edge_removal(self, seed, weight):
+        # sparse enough that some graphs are disconnected or have bridges
+        G = nx.gnm_random_graph(20, 30, seed=seed)
+        for i, (u, v) in enumerate(G.edges):
+            G[u][v]["weight"] = i % 9 + 1
+
+        expected = set()
+        for u, v in nx.local_bridges(G, with_span=False):
+            H = G.copy()
+            H.remove_edge(u, v)
+            try:
+                span = nx.shortest_path_length(H, u, v, weight=weight)
+            except nx.NetworkXNoPath:
+                span = float("inf")
+            expected.add((u, v, span))
+        assert set(nx.local_bridges(G, weight=weight)) == expected
