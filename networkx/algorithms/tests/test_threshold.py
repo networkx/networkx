@@ -268,3 +268,14 @@ class TestGeneratorThreshold:
         )
         MG = nxt.threshold_graph(cs, create_using=nx.MultiGraph())
         assert sorted(MG.edges()) == sorted(G.edges())
+
+    def test_spectral_projection(self):
+        np = pytest.importorskip("numpy")
+
+        cs = "ddiiddid"
+        eigenpairs = nxt.eigenvectors(cs)
+        (evals, evecs) = eigenpairs
+        # Projecting an eigenvector onto the eigenbasis should return a unit basis vector
+        proj = nxt.spectral_projection(evecs[2], eigenpairs)
+        expected = [1.0 if i == 2 else 0.0 for i in range(len(evals))]
+        np.testing.assert_allclose(proj, expected, atol=1e-12)
