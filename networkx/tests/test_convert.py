@@ -229,6 +229,16 @@ class TestConvert:
         assert edges_equal(sorted(G.edges()), sorted(P.edges()))
         assert edges_equal(sorted(G.edges(data=True)), sorted(P.edges(data=True)))
 
+    def test_edgelist_iterator(self):
+        edgelist = [(0, 1), (1, 2), (2, 3)]
+        G = nx.Graph(iter(edgelist))
+        assert list(G.edges) == edgelist
+
+        # see gh-9134 Iterator is tried twice, skipping first edges and invalid edge
+        edgelist = [(0, 1), "", (2, 3)]
+        with pytest.raises(nx.NetworkXError, match=".*must be a 2-tuple or 3-tuple"):
+            G = nx.Graph(iter(edgelist))
+
     def test_directed_to_undirected(self):
         edges1 = [(0, 1), (1, 2), (2, 0)]
         edges2 = [(0, 1), (1, 2), (0, 2)]
