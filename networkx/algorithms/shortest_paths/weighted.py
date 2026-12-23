@@ -2288,42 +2288,47 @@ def find_negative_cycle(G, source, weight="weight"):
         If no negative cycle is found.
     """
     weight = _weight_function(G, weight)
-    pred = {source: []}
 
+    # fill v and pred with the results of bellman_ford that finds a negative cycle
+    pred = {source: []}
     v = _inner_bellman_ford(G, [source], weight, pred=pred)
     if v is None:
         raise nx.NetworkXError("No negative cycles detected.")
 
-    # negative cycle detected... find it
-    neg_cycle = []
-    stack = [(v, list(pred[v]))]
-    seen = {v}
-    while stack:
-        node, preds = stack[-1]
-        if v in preds:
-            # found the cycle
-            neg_cycle.extend([node, v])
-            neg_cycle = list(reversed(neg_cycle))
-            return neg_cycle
+    if v in G[v] and weight(v, v, G[v][v]) < 0:
+        return [v, v]
 
+    # negative cycle detected... find it
+    pairwise = nx.utils.pairwise
+    node, preds = v, list(pred[v])
+    neg_cycle = {}
+    while True:
+        # look for cycles. Note: node not in preds b/c loops found when v has loop.
+        for n in preds:
+            if n in neg_cycle:
+                # found a repeated node in current neg_cycle. Find cycle (reversed)
+                trim_cycle = [n, node]
+                for u in reversed(neg_cycle):
+                    trim_cycle.append(u)
+                    if u == n:
+                        # check for negative cycle (could also be zero weight)
+                        c = sum(weight(u, v, G[u][v]) for u, v in pairwise(trim_cycle))
+                        if c < 0:
+                            return trim_cycle
+        # no negative cycles. Continue DFS
         if preds:
             nbr = preds.pop()
-            if nbr not in seen:
-                stack.append((nbr, list(pred[nbr])))
-                neg_cycle.append(node)
-                seen.add(nbr)
+            if nbr not in neg_cycle:
+                neg_cycle[node] = preds
+                node, preds = nbr, list(pred[nbr])
         else:
-            stack.pop()
             if neg_cycle:
-                neg_cycle.pop()
+                node, preds = neg_cycle.popitem()
             else:
-                if v in G[v] and weight(v, v, G[v][v]) < 0:
-                    return [v, v]
-                # should not reach here
-                raise nx.NetworkXError("Negative cycle is detected but not found")
-    # should not get here...
-    msg = "negative cycle detected but not identified"
-    raise nx.NetworkXUnbounded(msg)
+                break
+
+    # should not get here... please report
+    raise nx.NetworkXUnbounded("negative cycle detected but not identified")
 
 
 @nx._dispatchable(edge_attrs="weight")
