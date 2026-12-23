@@ -52,11 +52,17 @@ def betweenness_centrality_subset(G, sources, targets, normalized=False, weight=
         If `True`, the betweenness values are rescaled by dividing by the number of
         possible $(s, t)$-pairs in the graph.
 
-    weight : None or string, optional (default=None)
-        If `None`, all edge weights are 1.
-        Otherwise holds the name of the edge attribute used as weight.
-        Weights are used to calculate weighted shortest paths, so they are
-        interpreted as distances.
+    weight : None, string, or function, optional (default=None)
+        If `None`, all edge weights are 1. If a string, edge weights are
+        accessed via the edge attribute with this key. If no such edge
+        attribute exists, the weight of the edge is assumed to be 1.
+
+        If this is a function, the weight of an edge is the value returned
+        by the function. The function must accept exactly three positional
+        arguments: the two endpoints of an edge and the dictionary of edge
+        attributes for that edge. The function must return a number or `None`
+        to indicate a hidden edge.
+        Weights are interpreted as distances.
 
     Returns
     -------
@@ -148,11 +154,17 @@ def edge_betweenness_centrality_subset(
         If `True`, the betweenness values are rescaled by dividing by the number of
         possible $(s, t)$-pairs in the graph.
 
-    weight : None or string, optional (default=None)
-        If `None`, all edge weights are 1.
-        Otherwise holds the name of the edge attribute used as weight.
-        Weights are used to calculate weighted shortest paths, so they are
-        interpreted as distances.
+    weight : None, string, or function, optional (default=None)
+        If `None`, all edge weights are 1. If a string, edge weights are
+        accessed via the edge attribute with this key. If no such edge
+        attribute exists, the weight of the edge is assumed to be 1.
+
+        If this is a function, the weight of an edge is the value returned
+        by the function. The function must accept exactly three positional
+        arguments: the two endpoints of an edge and the dictionary of edge
+        attributes for that edge. The function must return a number or `None`
+        to indicate a hidden edge.
+        Weights are interpreted as distances.
 
     Returns
     -------
