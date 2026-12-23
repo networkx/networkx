@@ -199,7 +199,7 @@ def local_bridges(G, with_span=True, weight=None):
                     return None
 
                 try:
-                    span = nx.shortest_path_length(G, u, v, weight=hide_edge)
+                    span, _ = nx.bidirectional_dijkstra(G, u, v, weight=hide_edge)
                     yield u, v, span
                 except nx.NetworkXNoPath:
                     yield u, v, float("inf")
