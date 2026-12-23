@@ -243,8 +243,15 @@ class TestGeneratorThreshold:
         assert nxt.eigenvalues("dddiiid") == [0, 1, 1, 1, 4, 4, 7]
 
     def test_tg_creation_routines(self):
-        s = nxt.left_d_threshold_sequence(5, 7)
-        s = nxt.right_d_threshold_sequence(5, 7)
+        s_left = nxt.left_d_threshold_sequence(5, 7)
+        G_left = nxt.threshold_graph(s_left)
+        assert G_left.number_of_nodes() == 5
+        assert G_left.number_of_edges() == 7
+
+        s_right = nxt.right_d_threshold_sequence(5, 7)
+        G_right = nxt.threshold_graph(s_right)
+        assert G_right.number_of_nodes() == 5
+        assert G_right.number_of_edges() == 7
 
     def test_eigenvectors(self):
         np = pytest.importorskip("numpy")
