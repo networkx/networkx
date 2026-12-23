@@ -232,6 +232,7 @@ class TestConvert:
     def test_edgelist_iterator(self):
         edgelist = [(0, 1), (1, 2), (2, 3)]
         G = nx.Graph(iter(edgelist))
+        assert list(G.edges) == edgelist
 
         # see gh-9134 Iterator is tried twice, skipping first edges and invalid edge
         edgelist = [(0, 1), "", (2, 3)]
