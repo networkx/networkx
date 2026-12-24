@@ -190,6 +190,15 @@ class TestCycles:
         for rc in rcc:
             assert any(self.is_cyclic_permutation(rc, c) for c in cc)
 
+    def test_recursive_simple_cycles_does_not_mutate_selfloops(self):
+        edges = [(0, 0), (0, 1), (0, 2), (1, 2), (2, 0), (2, 1), (2, 2)]
+        G = nx.DiGraph(edges)
+        c1 = nx.recursive_simple_cycles(G)
+        assert set(G.edges()) == set(edges)
+        c2 = nx.recursive_simple_cycles(G)
+        assert sorted(c1) == sorted(c2)
+        assert [0] in c1 and [2] in c1
+
 
 def pairwise(iterable):
     a, b = tee(iterable)

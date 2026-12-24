@@ -767,7 +767,7 @@ def _chordless_cycle_search(F, B, path, length_bound):
 
 
 @not_implemented_for("undirected")
-@nx._dispatchable(mutates_input=True)
+@nx._dispatchable
 def recursive_simple_cycles(G):
     """Find simple cycles (elementary circuits) of a directed graph.
 
@@ -848,13 +848,11 @@ def recursive_simple_cycles(G):
     B = defaultdict(list)  # graph portions that yield no elementary circuit
     result = []  # list to accumulate the circuits found
 
-    # Johnson's algorithm exclude self cycle edges like (v, v)
-    # To be backward compatible, we record those cycles in advance
-    # and then remove from subG
-    for v in G:
-        if G.has_edge(v, v):
-            result.append([v])
-            G.remove_edge(v, v)
+    # Johnson's algorithm excludes self-loop edges like (v, v).
+    # Record those cycles in advance and work on a copy without self-loops
+    # so the caller's graph G is not mutated.
+    result.extend([v] for v in G if G.has_edge(v, v))
+    G = nx.DiGraph((u, v) for u, nbrs in G.adj.items() for v in nbrs if v != u)
 
     # Johnson's algorithm requires some ordering of the nodes.
     # They might not be sortable so we assign an arbitrary ordering.
