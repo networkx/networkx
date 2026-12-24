@@ -792,6 +792,7 @@ class PlanarEmbedding(nx.DiGraph):
     * Edges must go in both directions (because the edge attributes differ)
     * Every edge must have a 'cw' and 'ccw' attribute which corresponds to a
       correct planar embedding.
+    * There must be no self-loops.
 
     As long as a PlanarEmbedding is invalid only the following methods should
     be called:
@@ -802,7 +803,9 @@ class PlanarEmbedding(nx.DiGraph):
     Even though the graph is a subclass of nx.DiGraph, it can still be used
     for algorithms that require undirected graphs, because the method
     :meth:`is_directed` is overridden. This is possible, because a valid
-    PlanarGraph must have edges in both directions.
+    PlanarGraph must have edges in both directions. If the embedding is invalid,
+    other NetworkX functions may return incorrect results or raise unexpected
+    exceptions. Use :meth:`check_structure` to validate an embedding first.
 
     **Half edges:**
 
@@ -1089,6 +1092,7 @@ class PlanarEmbedding(nx.DiGraph):
         * Edges go in both directions (because the edge attributes differ).
         * Every edge has a 'cw' and 'ccw' attribute which corresponds to a
           correct planar embedding.
+        * There are no self-loops.
 
         Running this method verifies that the underlying Graph must be planar.
 
@@ -1099,18 +1103,20 @@ class PlanarEmbedding(nx.DiGraph):
             PlanarEmbedding is invalid.
         """
         # Check fundamental structure
-        for v in self:
+        for v, nbrs in self._succ.items():
+            if v in nbrs:
+                msg = f"Bad embedding. Self-loop at node {v}."
+                raise nx.NetworkXException(msg)
             try:
-                sorted_nbrs = set(self.neighbors_cw_order(v))
+                # If 'ccw' does not invert 'cw', `neighbors_cw_order` may not terminate
+                is_inverse = all(nbrs[d["cw"]]["ccw"] == w for w, d in nbrs.items())
             except KeyError as err:
                 msg = f"Bad embedding. Missing orientation for a neighbor of {v}"
                 raise nx.NetworkXException(msg) from err
-
-            unsorted_nbrs = set(self[v])
-            if sorted_nbrs != unsorted_nbrs:
+            if not is_inverse or set(self.neighbors_cw_order(v)) != set(nbrs):
                 msg = "Bad embedding. Edge orientations not set correctly."
                 raise nx.NetworkXException(msg)
-            for w in self[v]:
+            for w in nbrs:
                 # Check if opposite half-edge exists
                 if not self.has_edge(w, v):
                     msg = "Bad embedding. Opposite half-edge is missing."
@@ -1333,8 +1339,17 @@ class PlanarEmbedding(nx.DiGraph):
         Returns
         -------
         half-edge : tuple
+
+        Raises
+        ------
+        NetworkXException
+            If the opposite half-edge (w, v) is missing or has no 'ccw' attribute.
         """
-        new_node = self[w][v]["ccw"]
+        try:
+            new_node = self[w][v]["ccw"]
+        except KeyError as err:
+            msg = f"Bad embedding. Missing half-edge or orientation for ({w}, {v})."
+            raise nx.NetworkXException(msg) from err
         return w, new_node
 
     def traverse_face(self, v, w, mark_half_edges=None):

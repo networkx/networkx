@@ -519,6 +519,38 @@ class TestPlanarEmbeddingClass:
         ):
             embedding.check_structure()
 
+    @pytest.mark.parametrize(
+        "nbrs",
+        [
+            # Following 'cw' from node 3 never leads back to node 3
+            {2: {"cw": 2, "ccw": 2}, 3: {"cw": 2, "ccw": 2}},
+            # 'cw' is a valid cyclic order, but 'ccw' is not its inverse
+            {2: {"cw": 3, "ccw": 2}, 3: {"cw": 2, "ccw": 3}},
+        ],
+    )
+    def test_cw_ccw_mismatch(self, nbrs):
+        embedding = nx.PlanarEmbedding(
+            {1: nbrs, 2: {1: {"cw": 1, "ccw": 1}}, 3: {1: {"cw": 1, "ccw": 1}}}
+        )
+        with pytest.raises(
+            nx.NetworkXException, match="Edge orientations not set correctly"
+        ):
+            embedding.check_structure()
+
+    @pytest.mark.parametrize("key", ["cw", "ccw"])
+    def test_missing_single_orientation(self, key):
+        embedding = self.get_star_embedding(4)
+        del embedding[0][1][key]
+        with pytest.raises(nx.NetworkXException, match="Missing orientation"):
+            embedding.check_structure()
+
+    @pytest.mark.parametrize("data", [{0: [0]}, {0: [1, 0], 1: [0]}])
+    def test_self_loop(self, data):
+        embedding = nx.PlanarEmbedding()
+        embedding.set_data(data)
+        with pytest.raises(nx.NetworkXException, match="Self-loop at node 0"):
+            embedding.check_structure()
+
     def test_missing_half_edge(self):
         embedding = nx.PlanarEmbedding()
         embedding.add_half_edge(1, 2)
@@ -552,6 +584,32 @@ class TestPlanarEmbeddingClass:
         embedding.add_half_edge(2, 1)
         face = embedding.traverse_face(1, 2)
         assert face == [1, 2]
+
+    def test_next_face_half_edge(self):
+        embedding = nx.PlanarEmbedding()
+        embedding.set_data({0: [1, 2], 1: [2, 0], 2: [0, 1]})
+        assert embedding.next_face_half_edge(0, 1) == (1, 2)
+        assert embedding.next_face_half_edge(1, 2) == (2, 0)
+        assert embedding.next_face_half_edge(2, 0) == (0, 1)
+
+    @pytest.mark.parametrize(
+        "graph_data",
+        [
+            {1: {2: {"cw": 2, "ccw": 2}}},  # opposite half-edge is missing
+            {1: {2: {"cw": 2, "ccw": 2}}, 2: {1: {"cw": 1}}},  # 'ccw' is missing
+            {1: {}},  # node 2 is missing
+        ],
+    )
+    def test_next_face_half_edge_invalid(self, graph_data):
+        embedding = nx.PlanarEmbedding(graph_data)
+        with pytest.raises(nx.NetworkXException, match=r"orientation for \(2, 1\)"):
+            embedding.next_face_half_edge(1, 2)
+
+    def test_face_traversal_missing_half_edge(self):
+        embedding = nx.PlanarEmbedding()
+        embedding.set_data({1: [2], 2: [3], 3: [2]})
+        with pytest.raises(nx.NetworkXException, match=r"orientation for \(2, 1\)"):
+            embedding.traverse_face(1, 2)
 
     def test_unsuccessful_face_traversal(self):
         embedding = nx.PlanarEmbedding(

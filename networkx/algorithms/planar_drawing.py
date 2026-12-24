@@ -28,6 +28,12 @@ def combinatorial_embedding_to_pos(embedding, fully_triangulate=False):
     pos : dict
         Maps each node to a tuple that defines the (x, y) position
 
+    Raises
+    ------
+    NetworkXException
+        If `embedding` is not a valid planar embedding
+        (see ``PlanarEmbedding.check_structure``).
+
     References
     ----------
     .. [1] M. Chrobak and T.H. Payne:
@@ -35,6 +41,8 @@ def combinatorial_embedding_to_pos(embedding, fully_triangulate=False):
         http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.51.6677
 
     """
+    embedding.check_structure()
+
     if len(embedding.nodes()) < 4:
         # Position the node in any triangle
         default_positions = [(0, 0), (2, 0), (1, 1)]

@@ -1,4 +1,5 @@
 import math
+from itertools import permutations
 
 import pytest
 
@@ -58,6 +59,10 @@ def test_grid_graph():
     check_embedding_data(embedding_data)
 
 
+def test_empty_graph():
+    check_embedding_data({})
+
+
 def test_one_node_graph():
     embedding_data = {0: []}
     check_embedding_data(embedding_data)
@@ -83,12 +88,61 @@ def test_multiple_component_graph2():
     check_embedding_data(embedding_data)
 
 
+def test_multiple_component_graph3():
+    embedding_data = {0: [], 1: [2], 2: [1], 3: [4, 5], 4: [5, 3], 5: [3, 4]}
+    check_embedding_data(embedding_data)
+
+
 def test_invalid_half_edge():
     with pytest.raises(nx.NetworkXException):
         embedding_data = {1: [2, 3, 4], 2: [1, 3, 4], 3: [1, 2, 4], 4: [1, 2, 3]}
         embedding = nx.PlanarEmbedding()
         embedding.set_data(embedding_data)
         nx.combinatorial_embedding_to_pos(embedding)
+
+
+@pytest.mark.parametrize("fully_triangulate", [True, False])
+@pytest.mark.parametrize("node_order", list(permutations([1, 2, 3, 4])))
+def test_missing_half_edges_any_node_order(node_order, fully_triangulate):
+    # The exception must not depend on the order of the nodes, see gh-3518
+    embedding_data = {1: [2, 3], 2: [1, 3], 3: [1, 2], 4: [1, 2, 3]}
+    embedding = nx.PlanarEmbedding()
+    embedding.set_data({v: embedding_data[v] for v in node_order})
+    with pytest.raises(nx.NetworkXException, match="Opposite half-edge is missing"):
+        nx.combinatorial_embedding_to_pos(embedding, fully_triangulate)
+
+
+@pytest.mark.parametrize("fully_triangulate", [True, False])
+@pytest.mark.parametrize(
+    ("embedding_data", "msg"),
+    [
+        # Fewer than 4 nodes
+        ({0: [1], 1: []}, "Opposite half-edge is missing"),
+        ({0: [0]}, "Self-loop"),
+        # The following used to end up in an infinite loop
+        ({0: [], 1: [0, 3], 2: [3], 3: [2]}, "Opposite half-edge is missing"),
+        ({2: [2], 0: [3], 1: [3], 3: [1, 0]}, "Self-loop"),
+        (
+            {
+                1: [2, 0, 5],
+                0: [1, 4, 3],
+                2: [5, 1, 3],
+                3: [5, 0, 2],
+                5: [1, 4, 2, 3],
+                4: [5, 0],
+            },
+            "Euler's formula",
+        ),
+        # Duplicate neighbor
+        ({0: [1, 2, 1], 1: [0], 2: [0], 3: []}, "orientations not set correctly"),
+    ],
+)
+def test_invalid_embedding(embedding_data, msg, fully_triangulate):
+    embedding = nx.PlanarEmbedding()
+    embedding.add_nodes_from(embedding_data)  # `set_data` skips isolated nodes
+    embedding.set_data(embedding_data)
+    with pytest.raises(nx.NetworkXException, match=msg):
+        nx.combinatorial_embedding_to_pos(embedding, fully_triangulate)
 
 
 def test_triangulate_embedding1():
@@ -119,6 +173,7 @@ def check_triangulation(embedding, expected_embedding):
 def check_embedding_data(embedding_data):
     """Checks that the planar embedding of the input is correct"""
     embedding = nx.PlanarEmbedding()
+    embedding.add_nodes_from(embedding_data)  # `set_data` skips isolated nodes
     embedding.set_data(embedding_data)
     pos_fully = nx.combinatorial_embedding_to_pos(embedding, False)
     msg = "Planar drawing does not conform to the embedding (fully triangulation)"
