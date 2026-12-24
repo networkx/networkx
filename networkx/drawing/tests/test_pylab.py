@@ -1334,6 +1334,317 @@ def test_nonzero_selfloop_with_single_edge_in_edgelist(subplots):
     assert bbox.width > 0 and bbox.height > 0
 
 
+# Layouts for which the scales of the x- and y-axis differ, see gh-5206
+selfloop_layouts = {
+    "normal": [(0, 0), (1, 0), (1, 1)],
+    "horizontal": [(0, 0), (5, 0), (9, 0)],
+    "horizontal with rounding error": [(0, 0.3), (5, 0.3), (9, 0.1 + 0.2)],
+    "vertical": [(0, 0), (0, 5), (0, 9)],
+    "wide": [(0, 0), (100, 0), (100, 1)],
+    "tall": [(0, 0), (1, 0), (1, 100)],
+    "tiny width": [(0, 0), (1e-3, 0), (1e-3, 100)],
+    "tiny height": [(0, 0), (100, 0), (100, 1e-3)],
+}
+
+
+def _selfloop_paths(ax, fig):
+    """Return the paths (without arrow heads) of all self-loops on `ax` in pixels."""
+    fig.canvas.draw()
+    paths = []
+    for arrow in ax.patches:
+        posA, posB = ax.transData.transform(arrow._posA_posB)
+        if np.array_equal(posA, posB):
+            paths.append(arrow.get_connectionstyle()(posA, posB))
+    return paths
+
+
+def _assert_round_and_visible(ax, path, min_size=20, max_size=50):
+    """Self-loops are as wide as high, have a sensible size in pixels, and fit `ax`."""
+    bbox = path.get_extents()
+    assert bbox.width == pytest.approx(bbox.height)
+    assert min_size < bbox.height < max_size
+    # Allow for rounding errors
+    assert ax.bbox.x0 - 1e-6 <= bbox.x0 <= bbox.x1 <= ax.bbox.x1 + 1e-6
+    assert ax.bbox.y0 - 1e-6 <= bbox.y0 <= bbox.y1 <= ax.bbox.y1 + 1e-6
+
+
+@pytest.mark.parametrize("arrows", (True, False))
+@pytest.mark.parametrize("swap_xy", (False, True))
+def test_selfloop_collinear_grid_graph(arrows, swap_xy, subplots):
+    """The example of gh-5206, and the same graph with a vertical layout."""
+    fig, ax = subplots
+    G = nx.grid_graph((1, 10))
+    G.add_edge((9, 0), (9, 0))
+    G.add_edge((0, 0), (0, 0))
+    pos = {n: n[::-1] if swap_xy else n for n in G}
+    nx.draw_networkx(G, pos, ax=ax, arrows=arrows)
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 2
+    for path in paths:
+        _assert_round_and_visible(ax, path)
+    # The self-loops must not determine the scale of the axis without extent
+    flat_lim, long_lim = ax.get_ylim(), ax.get_xlim()
+    if swap_xy:
+        flat_lim, long_lim = long_lim, flat_lim
+    assert sum(flat_lim) == pytest.approx(0)
+    assert -1.5 < long_lim[0] < 0 and 9 < long_lim[1] < 10.5
+
+
+@pytest.mark.parametrize("arrows", (True, False))
+@pytest.mark.parametrize("nodes_first", (True, False))
+@pytest.mark.parametrize("layout", selfloop_layouts)
+def test_selfloop_shape(layout, nodes_first, arrows, subplots):
+    fig, ax = subplots
+    pos = dict(enumerate(selfloop_layouts[layout]))
+    G = nx.Graph([(0, 1), (1, 2), (0, 0), (2, 2)])
+    # The view is not yet up to date in `draw_networkx_edges` if nodes come first
+    if nodes_first:
+        nx.draw_networkx_nodes(G, pos, ax=ax)
+    nx.draw_networkx_edges(G, pos, ax=ax, arrows=arrows)
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 2
+    for path in paths:
+        _assert_round_and_visible(ax, path)
+    # The layout, not the self-loops, determines the scale of the axes
+    for lim, xy in zip((ax.get_xlim(), ax.get_ylim()), zip(*pos.values())):
+        if (extent := max(xy) - min(xy)) > 1e-12:
+            assert abs(lim[1] - lim[0]) < 1.5 * extent
+
+
+@pytest.mark.parametrize("layout", selfloop_layouts)
+def test_selfloop_multigraph(layout, subplots):
+    """Four self-loops on a node point up, right, down, and left."""
+    fig, ax = subplots
+    pos = dict(enumerate(selfloop_layouts[layout]))
+    G = nx.MultiGraph([(0, 1), (1, 2)] + 4 * [(0, 0)])
+    nx.draw_networkx(G, pos, ax=ax)
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 4
+    for path in paths:
+        _assert_round_and_visible(ax, path)
+    tips = [path.vertices[0] for path in paths] - ax.transData.transform(pos[0])
+    size = paths[0].get_extents().height
+    np.testing.assert_allclose(
+        tips / size, [(0, 1), (1, 0), (0, -1), (-1, 0)], atol=1e-6
+    )
+
+
+def test_selfloop_size_normal_layout(subplots):
+    """Self-loops have 10% of the height of the layout."""
+    fig, ax = subplots
+    G = nx.Graph([(0, 1), (0, 0), (1, 1)])
+    pos = {0: (0, 0), 1: (3, 2)}
+    nx.draw_networkx(G, pos, ax=ax)
+
+    paths = _selfloop_paths(ax, fig)
+    tips = [ax.transData.inverted().transform(path.vertices[0]) for path in paths]
+    np.testing.assert_allclose(tips, [(0, 0.2), (3, 2.2)], atol=1e-9)
+    # The tip of the upper self-loop is taken into account for the limits
+    assert ax.get_ylim()[1] == pytest.approx(2.2 + 0.05 * 2.3, abs=1e-2)
+
+
+@pytest.mark.parametrize("node_size", (0, 300, 3000, [300, 1500, 3000]))
+@pytest.mark.parametrize("dpi", (50, 200))
+def test_selfloop_size_horizontal_layout(node_size, dpi, subplots):
+    """Self-loops scale with the size of their node, and stick out of it."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    fig, ax = subplots
+    FigureCanvasAgg(fig)  # The PS backend resets the dpi to 72
+    fig.set_dpi(dpi)
+    G = nx.DiGraph([(0, 1), (1, 2), (0, 0), (2, 2)])
+    pos = {n: (n, 0) for n in G}
+    nx.draw_networkx(G, pos, ax=ax, node_size=node_size)
+
+    sizes = np.broadcast_to(node_size, 3)[[0, 2]]
+    for path, size in zip(_selfloop_paths(ax, fig), sizes, strict=True):
+        points = path.get_extents().height * 72 / dpi
+        assert points == pytest.approx(np.sqrt(size) + 10)
+
+
+def test_selfloop_fits_small_axes(subplots):
+    """The limits leave room for self-loops that are large relative to the axes."""
+    fig, ax = subplots
+    fig.set_size_inches(2.2, 2.2)
+    G = nx.MultiGraph([(0, 1)] + 4 * [(0, 0)] + 4 * [(1, 1)])
+    nx.draw_networkx(G, {0: (0, 0), 1: (1, 0)}, ax=ax)
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 8
+    for path in paths:
+        _assert_round_and_visible(ax, path)
+
+
+@pytest.mark.parametrize("node_size", (1000, 2000))
+def test_selfloop_fits_narrow_axes_large_nodes(node_size, subplots):
+    """More than two passes are needed for self-loops almost as wide as the axes."""
+    fig, ax = subplots
+    fig.set_size_inches(1.5 if node_size == 2000 else 1, 4)
+    G = nx.DiGraph([(0, 1), (0, 0), (1, 1)])
+    nx.draw_networkx(G, {0: (0, 0), 1: (1, 0)}, ax=ax, node_size=node_size)
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 2
+    for path in paths:
+        assert path.get_extents().width > 0.6 * ax.bbox.width
+        _assert_round_and_visible(ax, path, max_size=60)
+
+
+def test_selfloop_directed_horizontal_layout(subplots):
+    """Self-loops with arrow heads are round, visible, and part of `ax.patches`."""
+    fig, ax = subplots
+    G = nx.DiGraph([(0, 1), (1, 2), (0, 0), (1, 1), (2, 2)])
+    pos = {n: (n, 0) for n in G}
+    nx.draw_networkx_nodes(G, pos, ax=ax)
+    arrows = nx.draw_networkx_edges(G, pos, ax=ax, arrows=True)
+
+    # `ax.patches` is the documented way to access self-loops
+    assert len(arrows) == G.number_of_edges()
+    assert set(ax.patches) == set(arrows)
+    assert len(ax.artists) == 0
+
+    paths = _selfloop_paths(ax, fig)
+    assert len(paths) == 3
+    for n, path in enumerate(paths):
+        _assert_round_and_visible(ax, path)
+        # The self-loop starts at the center of the node, and points up
+        x, y = ax.transData.transform(pos[n])
+        bbox = path.get_extents()
+        assert (bbox.x0 + bbox.x1) / 2 == pytest.approx(x)
+        assert bbox.y0 == pytest.approx(y)
+
+
+@pytest.mark.parametrize("edge_index", range(4))
+@pytest.mark.parametrize("node_size", (300, 0, -1))
+@pytest.mark.parametrize("selfloop_height", (0, 1))
+@pytest.mark.parametrize("degenerate", ("x", "y", "xy", "bbox"))
+def test_selfloop_degenerate_axes(
+    degenerate, selfloop_height, node_size, edge_index, subplots
+):
+    """Self-loops keep their shape if the axes have no extent."""
+    _, ax = subplots
+    # `set_xlim` and `set_ylim` would expand identical limits
+    if "x" in degenerate and degenerate != "bbox":
+        ax.viewLim.intervalx = (2, 2)
+    if "y" in degenerate:
+        ax.viewLim.intervaly = (3, 3)
+    if degenerate == "bbox":
+        ax.set_position([0.1, 0.1, 0.8, 0])
+    assert (ax.get_xlim() == (2, 2)) == (degenerate in ("x", "xy"))
+    assert (ax.get_ylim() == (3, 3)) == (degenerate in ("y", "xy"))
+    assert (ax.bbox.height == 0) == (degenerate == "bbox")
+
+    factory = nx.drawing.nx_pylab.FancyArrowFactory.ConnectionStyleFactory(
+        ["arc3"], selfloop_height, ax
+    )
+    posA = np.array([100.0, 100.0])
+    path = factory.self_loop(edge_index, node_size)(posA, posA)
+
+    bbox = path.get_extents()
+    assert np.isfinite(path.vertices).all()
+    assert bbox.width == pytest.approx(bbox.height)
+    if degenerate == "x" and selfloop_height:
+        # The scale of the y-axis is still known: 10% of its limits (0, 1)
+        expected = 0.1 * ax.bbox.height
+    else:
+        expected = (np.sqrt(max(node_size, 0)) + 10) * ax.figure.dpi / 72
+    assert bbox.height == pytest.approx(expected)
+    # Up, right, down, left, as on an axis that is not inverted
+    direction = [(0, 1), (1, 0), (0, -1), (-1, 0)][edge_index]
+    np.testing.assert_allclose((path.vertices[0] - posA) / expected, direction)
+
+
+@pytest.mark.parametrize("layout", ("normal", "horizontal"))
+def test_selfloop_inverted_axes(layout, subplots):
+    """Self-loops point in the direction of increasing x and y."""
+    fig, ax = subplots
+    pos = dict(enumerate(selfloop_layouts[layout]))
+    G = nx.MultiGraph([(0, 1), (1, 2), (0, 0), (0, 0)])
+    nx.draw_networkx(G, pos, ax=ax)
+    ax.invert_xaxis()
+    ax.invert_yaxis()
+
+    up, right = _selfloop_paths(ax, fig)
+    x, y = ax.transData.transform(pos[0])
+    assert up.vertices[0][1] < y
+    assert right.vertices[0][0] < x
+
+
+def test_selfloop_log_scale(subplots):
+    """Self-loops have the same size everywhere on axes with a nonlinear scale."""
+    fig, ax = subplots
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    G = nx.Graph([(0, 1), (0, 0), (1, 1)])
+    nx.draw_networkx(G, {0: (1, 1), 1: (1000, 1000)}, ax=ax)
+
+    first, second = _selfloop_paths(ax, fig)
+    _assert_round_and_visible(ax, first, min_size=5)
+    _assert_round_and_visible(ax, second, min_size=5)
+    assert first.get_extents().height == pytest.approx(second.get_extents().height)
+
+
+@pytest.mark.parametrize("graph_type", (nx.Graph, nx.MultiDiGraph))
+@pytest.mark.parametrize("node_size", (300, [300, 1500, 3000]))
+@pytest.mark.parametrize("layout", selfloop_layouts)
+def test_selfloop_edge_labels(layout, node_size, graph_type, subplots):
+    """Labels are at the tip of the self-loops, also if the view changes."""
+    fig, ax = subplots
+    pos = dict(enumerate(selfloop_layouts[layout]))
+    n_loops = 4 if graph_type is nx.MultiDiGraph else 1
+    G = graph_type([(0, 1), (1, 2)] + n_loops * [(0, 0)] + n_loops * [(2, 2)])
+    edges = G.edges(keys=True) if G.is_multigraph() else G.edges
+    nx.draw_networkx(G, pos, ax=ax, node_size=node_size)
+    labels = nx.draw_networkx_edge_labels(
+        G, pos, {e: str(e) for e in edges}, ax=ax, node_size=node_size
+    )
+    loop_labels = [text for edge, text in labels.items() if edge[0] == edge[1]]
+
+    def assert_labels_at_tips():
+        tips = [path.vertices[0] for path in _selfloop_paths(ax, fig)]
+        positions = [ax.transData.transform(t.get_position()) for t in loop_labels]
+        np.testing.assert_allclose(positions, tips, atol=1e-3)
+
+    # Without having drawn the figure
+    paths = [
+        arrow.get_connectionstyle()(*ax.transData.transform(arrow._posA_posB))
+        for arrow in ax.patches
+        if np.array_equal(*arrow._posA_posB)
+    ]
+    positions = [ax.transData.transform(t.get_position()) for t in loop_labels]
+    np.testing.assert_allclose(positions, [p.vertices[0] for p in paths], atol=1e-3)
+
+    assert_labels_at_tips()
+    fig.set_size_inches(12, 3)
+    assert_labels_at_tips()
+    ax.set_xlim(-20, 20)
+    ax.set_ylim(-10, 10)
+    assert_labels_at_tips()
+
+
+def test_selfloop_edge_label_before_edges(subplots):
+    """Labels are placed correctly if autoscaling is still pending."""
+    _, ax = subplots
+    G = nx.DiGraph([(0, 1), (0, 0)])
+    pos = {0: (0, 0), 1: (1e-3, 100)}
+    nx.draw_networkx_nodes(G, pos, ax=ax)
+    labels = nx.draw_networkx_edge_labels(G, pos, {e: "label" for e in G.edges}, ax=ax)
+    np.testing.assert_allclose(labels[0, 0].get_position(), (0, 10), atol=1e-9)
+
+
+def test_selfloop_edge_label_keeps_custom_position(subplots):
+    fig, ax = subplots
+    G = nx.DiGraph([(0, 1), (0, 0)])
+    pos = {0: (0, 0), 1: (1, 0)}
+    labels = nx.draw_networkx_edge_labels(G, pos, {(0, 0): "loop"}, ax=ax)
+    labels[0, 0].set_position((0.5, 0.01))
+    fig.canvas.draw()
+    assert labels[0, 0].get_position() == (0.5, 0.01)
+
+
 def test_apply_alpha():
     """Test apply_alpha when there is a mismatch between the number of
     supplied colors and elements.

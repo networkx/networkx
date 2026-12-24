@@ -1566,6 +1566,14 @@ def draw_networkx_nodes(
     return node_collection
 
 
+def _extent(values):
+    """Return ``max(values) - min(values)``, or 0 if that is only rounding error."""
+    import numpy as np
+
+    low, high = np.min(values), np.max(values)
+    return 0 if np.isclose(low, high, rtol=1e-12, atol=0) else high - low
+
+
 class FancyArrowFactory:
     """Draw arrows with `matplotlib.patches.FancyarrowPatch`"""
 
@@ -1587,18 +1595,30 @@ class FancyArrowFactory:
         def curved(self, edge_index):
             return self.base_connection_styles[edge_index % self.n]
 
-        def self_loop(self, edge_index):
+        def self_loop(self, edge_index, node_size=300):
             def self_loop_connection(posA, posB, *args, **kwargs):
                 if not self.np.all(posA == posB):
                     raise nx.NetworkXError(
                         "`self_loop` connection style method"
                         "is only to be used for self-loops"
                     )
-                # this is called with _screen space_ values
-                # so convert back to data space
-                data_loc = self.ax.transData.inverted().transform(posA)
-                v_shift = 0.1 * self.selfloop_height
-                h_shift = v_shift * 0.5
+                # This is called with _screen space_ values, and the loop is shaped
+                # in screen space too. The scales of the x- and y-axis may differ by
+                # orders of magnitude, which would distort a loop shaped in data space.
+                x0, x1 = self.ax.get_xlim()
+                y0, y1 = self.ax.get_ylim()
+                span_y = abs(y1 - y0)
+                if self.selfloop_height and span_y > 0 and self.ax.bbox.height > 0:
+                    # `selfloop_height` is in data units of the y-axis
+                    y_scale = self.ax.bbox.height / span_y
+                    v_shift = 0.1 * self.selfloop_height * y_scale
+                else:
+                    # There is no height to scale by, so make the loop stick out of
+                    # the node: node diameter + 10, in points (1/72 inch)
+                    diameter = self.np.sqrt(max(node_size, 0))
+                    v_shift = (diameter + 10) * self.ax.figure.dpi / 72
+                # Bezier control points for a circle with diameter `v_shift`
+                h_shift = v_shift * 2 / 3
                 # put the top of the loop first so arrow is not hidden by node
                 path = self.np.asarray(
                     [
@@ -1621,9 +1641,12 @@ class FancyArrowFactory:
                     for _ in range(edge_index % 4):
                         x, y = y, -x
                     path = self.np.array([x, y]).T
-                return self.mpl.path.Path(
-                    self.ax.transData.transform(data_loc + path), [1, 4, 4, 4, 4, 4, 4]
-                )
+                # Loops point in the direction of increasing x or y, also if the
+                # axis is inverted. An axis without extent has no direction, and
+                # must not collapse the loop.
+                signs = self.np.sign([x1 - x0, y1 - y0]).astype(float)
+                signs[signs == 0] = 1.0
+                return self.mpl.path.Path(posA + path * signs, [1, 4, 4, 4, 4, 4, 4])
 
             return self_loop_connection
 
@@ -1709,7 +1732,8 @@ class FancyArrowFactory:
             shrink_source = self.to_marker_edge(source_node_size, self.node_shape)
             shrink_target = self.to_marker_edge(target_node_size, self.node_shape)
         else:
-            shrink_source = self.to_marker_edge(self.node_size, self.node_shape)
+            source_node_size = self.node_size
+            shrink_source = self.to_marker_edge(source_node_size, self.node_shape)
             shrink_target = shrink_source
         shrink_source = max(shrink_source, min_source_margin)
         shrink_target = max(shrink_target, min_target_margin)
@@ -1749,7 +1773,7 @@ class FancyArrowFactory:
 
         if x1 == x2 and y1 == y2:
             connectionstyle = self.connectionstyle_factory.self_loop(
-                self.edge_indices[i]
+                self.edge_indices[i], source_node_size
             )
         else:
             connectionstyle = self.connectionstyle_factory.curved(self.edge_indices[i])
@@ -1937,6 +1961,10 @@ def draw_networkx_edges(
     returned. They should instead be accessed via the ``Axes.patches``
     attribute (see examples).
 
+    The height of self-loops is 10% of the vertical extent of the drawn edges.
+    If there is no vertical extent, e.g. for a single node or a horizontal layout,
+    it is determined by `node_size` instead.
+
     Examples
     --------
     >>> G = nx.dodecahedral_graph()
@@ -2098,10 +2126,10 @@ def draw_networkx_edges(
     w = maxx - minx
     h = maxy - miny
 
-    # Self-loops are scaled by view extent, except in cases the extent
-    # is 0, e.g. for a single node. In this case, fall back to scaling
-    # by the maximum node size
-    selfloop_height = h if h != 0 else 0.005 * np.array(node_size).max()
+    # Self-loops are scaled by the vertical extent of the layout, except in cases
+    # the extent is 0, e.g. for a single node or nodes on a horizontal line. In
+    # this case, they are scaled by the size of their node
+    selfloop_height = _extent(edge_pos[:, :, 1])
     fancy_arrow_factory = FancyArrowFactory(
         edge_pos,
         edgelist,
@@ -2123,6 +2151,7 @@ def draw_networkx_edges(
     )
 
     # Draw the edges
+    selfloop_arrows = []
     if use_linecollection:
         edge_collection = mpl.collections.LineCollection(
             edge_pos,
@@ -2144,19 +2173,23 @@ def draw_networkx_edges(
         selfloops_to_draw = [loop for loop in nx.selfloop_edges(G) if loop in edgelist]
         if selfloops_to_draw:
             edgelist_tuple = list(map(tuple, edgelist))
-            arrow_collection = []
             for loop in selfloops_to_draw:
                 i = edgelist_tuple.index(loop)
                 arrow = fancy_arrow_factory(i)
-                arrow_collection.append(arrow)
-                ax.add_patch(arrow)
+                selfloop_arrows.append(arrow)
+                ax.add_artist(arrow)
     else:
         edge_viz_obj = []
         for i in range(len(edgelist)):
             arrow = fancy_arrow_factory(i)
             if i == 0 and label is not None:
                 arrow.set_label(label)
-            ax.add_patch(arrow)
+            if np.array_equal(*edge_pos[i]):
+                # Unlike `add_patch`, this doesn't update the data limits (see below)
+                selfloop_arrows.append(arrow)
+                ax.add_artist(arrow)
+            else:
+                ax.add_patch(arrow)
             edge_viz_obj.append(arrow)
 
     # update view after drawing
@@ -2164,6 +2197,28 @@ def draw_networkx_edges(
     corners = (minx - padx, miny - pady), (maxx + padx, maxy + pady)
     ax.update_datalim(corners)
     ax.autoscale_view()
+
+    if selfloop_arrows:
+        # Self-loops have a given size on screen, so the space they take up in data
+        # coordinates is only known now that the view is set. Leave axes without
+        # extent alone, as the self-loops would determine the scale of the axis.
+        updatex = _extent(ax.dataLim.intervalx) > 0
+        updatey = _extent(ax.dataLim.intervaly) > 0
+        # Expanding the view makes the self-loops larger in data coordinates, so
+        # repeat this until they fit. The number of passes is limited, as self-loops
+        # that are about as large as the axes never do.
+        for _ in range(5):
+            points = np.concatenate(
+                [
+                    arrow.get_path().get_extents().get_points()
+                    for arrow in selfloop_arrows
+                ]
+            )
+            outside = (points < ax.dataLim.min) | (points > ax.dataLim.max)
+            if not np.any(outside & np.isfinite(points) & [updatex, updatey]):
+                break
+            ax.update_datalim(points, updatex=updatex, updatey=updatey)
+            ax.autoscale_view()
 
     if hide_ticks:
         ax.tick_params(
@@ -2464,6 +2519,45 @@ def draw_networkx_edge_labels(
     class CurvedArrowText(CurvedArrowTextBase, mpl.text.Text):
         pass
 
+    class SelfLoopText(mpl.text.Text):
+        """Text at the tip of a self-loop.
+
+        The size of a self-loop is not fixed in data coordinates, so the position
+        is updated on draw, unless it was set with ``set_position``, ``set_x``, or
+        ``set_y``.
+        """
+
+        def __init__(self, arrow, node_pos, *args, **kwargs):
+            self.connectionstyle = arrow.get_connectionstyle()
+            self.node_pos = node_pos
+            super().__init__(*self._get_tip(), *args, **kwargs)
+            self._auto_position = True
+
+        def _get_tip(self):
+            ax.get_xlim()  # Apply pending autoscaling, transData is outdated otherwise
+            posA = ax.transData.transform(self.node_pos)
+            tip = self.connectionstyle(posA, posA).vertices[0]
+            return tuple(ax.transData.inverted().transform(tip))
+
+        def set_position(self, xy):
+            self._auto_position = False
+            super().set_position(xy)
+
+        def set_x(self, x):
+            self._auto_position = False
+            super().set_x(x)
+
+        def set_y(self, y):
+            self._auto_position = False
+            super().set_y(y)
+
+        def draw(self, renderer):
+            if self._auto_position:
+                super().set_position(self._get_tip())
+                # `Text.set_position` calls `set_x` and `set_y`, which reset this
+                self._auto_position = True
+            super().draw(renderer)
+
     # use default box of white with white border
     if bbox is None:
         bbox = {"boxstyle": "round", "ec": (1.0, 1.0, 1.0), "fc": (1.0, 1.0, 1.0)}
@@ -2504,12 +2598,7 @@ def draw_networkx_edge_labels(
     # Used to determine self loop mid-point
     # Note, that this will not be accurate,
     #   if not drawing edge_labels for all edges drawn
-    h = 0
-    if edge_labels:
-        miny = np.amin(np.ravel(edge_pos[:, :, 1]))
-        maxy = np.amax(np.ravel(edge_pos[:, :, 1]))
-        h = maxy - miny
-    selfloop_height = h if h != 0 else 0.005 * np.array(node_size).max()
+    selfloop_height = _extent(edge_pos[:, :, 1])
     fancy_arrow_factory = FancyArrowFactory(
         edge_pos,
         edgelist,
@@ -2553,14 +2642,9 @@ def draw_networkx_edge_labels(
         n1, n2 = edge[:2]
         arrow = fancy_arrow_factory(i)
         if n1 == n2:
-            connectionstyle_obj = arrow.get_connectionstyle()
-            posA = ax.transData.transform(pos[n1])
-            path_disp = connectionstyle_obj(posA, posA)
-            path_data = ax.transData.inverted().transform_path(path_disp)
-            x, y = path_data.vertices[0]
-            text_items[edge] = ax.text(
-                x,
-                y,
+            text_items[edge] = SelfLoopText(
+                arrow,
+                pos[n1],
                 label,
                 size=get_param_value(font_size, "font_size"),
                 color=get_param_value(font_color, "font_color"),
@@ -2579,6 +2663,7 @@ def draw_networkx_edge_labels(
                 zorder=1,
                 clip_on=clip_on,
             )
+            ax.add_artist(text_items[edge])
         else:
             text_items[edge] = CurvedArrowText(
                 arrow,
