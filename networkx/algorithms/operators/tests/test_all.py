@@ -106,6 +106,17 @@ def test_intersection_all_attributes_different_node_sets():
     assert sorted(gh.edges()) == sorted(g.edges())
 
 
+@pytest.mark.parametrize("graph_type", [nx.MultiGraph, nx.MultiDiGraph])
+def test_intersection_all_tuple_key(graph_type):
+    G = graph_type()
+    G.add_edge(0, 1, key=())
+
+    result = nx.intersection_all([G, G])
+
+    assert result.number_of_edges() == 1
+    assert result.has_edge(0, 1, key=())
+
+
 def test_intersection_all_multigraph_attributes():
     g = nx.MultiGraph()
     g.add_edge(0, 1, key=0)

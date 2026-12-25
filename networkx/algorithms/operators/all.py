@@ -319,6 +319,10 @@ def intersection_all(graphs):
         raise ValueError("cannot apply intersection_all to an empty list")
 
     R.add_nodes_from(node_intersection)
-    R.add_edges_from(edge_intersection)
+    if R.is_multigraph():
+        # A key such as () can be interpreted as edge data in a 3-tuple.
+        R.add_edges_from((u, v, k, {}) for u, v, k in edge_intersection)
+    else:
+        R.add_edges_from(edge_intersection)
 
     return R
