@@ -105,7 +105,7 @@ def _triangles_and_degree_iter(G, nodes=None):
 
     """
     if nodes is None:
-        nodes_nbrs = G.adj.items()
+        nodes_nbrs = G._adj.items()
     else:
         nodes_nbrs = ((n, G[n]) for n in G.nbunch_iter(nodes))
     for v, v_nbrs in nodes_nbrs:
@@ -132,7 +132,7 @@ def _weighted_triangles_and_degree_iter(G, nodes=None, weight="weight"):
     else:
         max_weight = max(d.get(weight, 1) for u, v, d in G.edges(data=True))
     if nodes is None:
-        nodes_nbrs = G.adj.items()
+        nodes_nbrs = G._adj.items()
     else:
         nodes_nbrs = ((n, G[n]) for n in G.nbunch_iter(nodes))
 
