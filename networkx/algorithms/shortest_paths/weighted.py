@@ -2205,29 +2205,18 @@ def negative_edge_cycle(G, weight="weight", heuristic=True):
     Edge weight attributes must be numerical.
     Distances are calculated as sums of weighted edges traversed.
 
-    This algorithm uses bellman_ford_predecessor_and_distance() but finds
-    negative cycles on any component by first adding a new node connected to
-    every node, and starting bellman_ford_predecessor_and_distance on that
-    node.  It then removes that extra node.
+    This algorithm runs the Bellman-Ford algorithm with every node of `G`
+    as a source, so that negative cycles are found in any component.
+    `G` is not modified.
     """
     if G.size() == 0:
         return False
 
-    # find unused node to use temporarily
-    newnode = -1
-    while newnode in G:
-        newnode -= 1
-    # connect it to all nodes
-    G.add_edges_from([(newnode, n) for n in G])
-
+    weight = _weight_function(G, weight)
     try:
-        bellman_ford_predecessor_and_distance(
-            G, newnode, weight=weight, heuristic=heuristic
-        )
+        _bellman_ford(G, list(G), weight, heuristic=heuristic)
     except nx.NetworkXUnbounded:
         return True
-    finally:
-        G.remove_node(newnode)
     return False
 
 
