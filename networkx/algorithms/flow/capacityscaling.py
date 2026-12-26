@@ -10,6 +10,7 @@ from math import log
 import networkx as nx
 
 from ...utils import BinaryHeap, arbitrary_element, not_implemented_for
+from .utils import _capacity_function, _cost_function
 
 
 def _detect_unboundedness(R):
@@ -38,8 +39,29 @@ def _detect_unboundedness(R):
         )
 
 
+def _edge_values(G, capacity, weight):
+    """Return the edges of G as ``(u, v, key, capacity, weight)`` tuples.
+
+    `capacity` and `weight` are callables, evaluated once for each edge.
+    Hidden edges have capacity and weight None. The key is 0 if G is not
+    a multigraph.
+    """
+    if G.is_multigraph():
+        edges = G.edges(data=True, keys=True)
+    else:
+        edges = ((u, v, 0, e) for u, v, e in G.edges(data=True))
+    values = []
+    for u, v, k, e in edges:
+        c = capacity(u, v, e)
+        w = weight(u, v, e)
+        if c is None or w is None:
+            c = w = None
+        values.append((u, v, k, c, w))
+    return values
+
+
 @not_implemented_for("undirected")
-def _build_residual_network(G, demand, capacity, weight):
+def _build_residual_network(G, demand, edges):
     """Build a residual network and initialize a zero flow."""
     if sum(G.nodes[u].get(demand, 0) for u in G) != 0:
         raise nx.NetworkXUnfeasible("Sum of the demands should be 0.")
@@ -51,26 +73,15 @@ def _build_residual_network(G, demand, capacity, weight):
 
     inf = float("inf")
     # Detect selfloops with infinite capacities and negative weights.
-    for u, v, e in nx.selfloop_edges(G, data=True):
-        if e.get(weight, 0) < 0 and e.get(capacity, inf) == inf:
+    for u, v, k, c, w in edges:
+        if u == v and c is not None and w < 0 and c == inf:
             raise nx.NetworkXUnbounded(
                 "Negative cost cycle of infinite capacity found. "
                 "Min cost flow may be unbounded below."
             )
 
     # Extract edges with positive capacities. Self loops excluded.
-    if G.is_multigraph():
-        edge_list = [
-            (u, v, k, e)
-            for u, v, k, e in G.edges(data=True, keys=True)
-            if u != v and e.get(capacity, inf) > 0
-        ]
-    else:
-        edge_list = [
-            (u, v, 0, e)
-            for u, v, e in G.edges(data=True)
-            if u != v and e.get(capacity, inf) > 0
-        ]
+    edge_list = [e for e in edges if e[0] != e[1] and e[3] is not None and e[3] > 0]
     # Simulate infinity with the larger of the sum of absolute node imbalances
     # the sum of finite edge capacities or any positive value if both sums are
     # zero. This allows the infinite-capacity edges to be distinguished for
@@ -79,18 +90,12 @@ def _build_residual_network(G, demand, capacity, weight):
     inf = (
         max(
             sum(abs(R.nodes[u]["excess"]) for u in R),
-            2
-            * sum(
-                e[capacity]
-                for u, v, k, e in edge_list
-                if capacity in e and e[capacity] != inf
-            ),
+            2 * sum(c for u, v, k, c, w in edge_list if c != inf),
         )
         or 1
     )
-    for u, v, k, e in edge_list:
-        r = min(e.get(capacity, inf), inf)
-        w = e.get(weight, 0)
+    for u, v, k, c, w in edge_list:
+        r = min(c, inf)
         # Add both (u, v) and (v, u) into the residual network marked with the
         # original key. (key[1] == True) indicates the (u, v) is in the
         # original network.
@@ -105,41 +110,25 @@ def _build_residual_network(G, demand, capacity, weight):
     return R
 
 
-def _build_flow_dict(G, R, capacity, weight):
+def _build_flow_dict(G, R, edges):
     """Build a flow dictionary from a residual network."""
-    inf = float("inf")
-    flow_dict = {}
-    if G.is_multigraph():
-        for u in G:
-            flow_dict[u] = {}
-            for v, es in G[u].items():
-                flow_dict[u][v] = {
-                    # Always saturate negative selfloops.
-                    k: (
-                        0
-                        if (
-                            u != v or e.get(capacity, inf) <= 0 or e.get(weight, 0) >= 0
-                        )
-                        else e[capacity]
-                    )
-                    for k, e in es.items()
-                }
+    multigraph = G.is_multigraph()
+    flow_dict = {u: {} for u in G}
+    for u, v, k, c, w in edges:
+        # Always saturate negative selfloops.
+        flow = c if u == v and c is not None and c > 0 and w < 0 else 0
+        if multigraph:
+            flow_dict[u].setdefault(v, {})[k] = flow
+        else:
+            flow_dict[u][v] = flow
+    for u in G:
+        if multigraph:
             for v, es in R[u].items():
                 if v in flow_dict[u]:
                     flow_dict[u][v].update(
                         (k[0], e["flow"]) for k, e in es.items() if e["flow"] > 0
                     )
-    else:
-        for u in G:
-            flow_dict[u] = {
-                # Always saturate negative selfloops.
-                v: (
-                    0
-                    if (u != v or e.get(capacity, inf) <= 0 or e.get(weight, 0) >= 0)
-                    else e[capacity]
-                )
-                for v, e in G[u].items()
-            }
+        else:
             flow_dict[u].update(
                 (v, e["flow"])
                 for v, es in R[u].items()
@@ -150,7 +139,9 @@ def _build_flow_dict(G, R, capacity, weight):
 
 
 @nx._dispatchable(
-    node_attrs="demand", edge_attrs={"capacity": float("inf"), "weight": 0}
+    node_attrs="demand",
+    edge_attrs={"capacity": float("inf"), "weight": 0},
+    preserve_edge_attrs=True,
 )
 def capacity_scaling(
     G, demand="demand", capacity="capacity", weight="weight", heap=BinaryHeap
@@ -180,17 +171,30 @@ def capacity_scaling(
         this attribute is not present, a node is considered to have 0
         demand. Default value: 'demand'.
 
-    capacity : string
-        Edges of the graph G are expected to have an attribute capacity
-        that indicates how much flow the edge can support. If this
-        attribute is not present, the edge is considered to have
-        infinite capacity. Default value: 'capacity'.
+    capacity : string or function, optional (default='capacity')
+        If this is a string, then edge capacity will be accessed via the
+        edge attribute with this key (that is, the capacity of the edge
+        joining `u` to `v` will be ``G.edges[u, v][capacity]``). If no
+        such edge attribute exists, the capacity of the edge is assumed to
+        be infinite.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+        If this is a function, the capacity of an edge is the value
+        returned by the function. The function must accept exactly three
+        positional arguments: the two endpoints of an edge and the
+        dictionary of edge attributes for that edge. The function must
+        return a number or None to indicate a hidden edge. For a
+        multigraph, the function is called once for each parallel edge,
+        with the attribute dictionary of that edge.
+
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. It is called as `capacity` is, and must return a
+        number or None to indicate a hidden edge.
 
     heap : class
         Type of heap to be used in the algorithm. It should be a subclass of
@@ -282,15 +286,13 @@ def capacity_scaling(
     >>> flowDict
     {'p': {'q': 2, 'a': 2}, 'q': {'d': 1}, 'a': {'t': 4}, 'd': {'w': 2}, 't': {'q': 1, 'w': 1}, 'w': {}}
     """
-    R = _build_residual_network(G, demand, capacity, weight)
+    edges = _edge_values(G, _capacity_function(G, capacity), _cost_function(G, weight))
+    R = _build_residual_network(G, demand, edges)
 
     inf = float("inf")
     # Account cost of negative selfloops.
     flow_cost = sum(
-        0
-        if e.get(capacity, inf) <= 0 or e.get(weight, 0) >= 0
-        else e[capacity] * e[weight]
-        for u, v, e in nx.selfloop_edges(G, data=True)
+        c * w for u, v, k, c, w in edges if u == v and c is not None and c > 0 and w < 0
     )
 
     # Determine the maximum edge capacity.
@@ -300,7 +302,7 @@ def capacity_scaling(
         # are infeasible if any node has excess (same check as after the loop below).
         if any(R.nodes[u]["excess"] != 0 for u in R):
             raise nx.NetworkXUnfeasible("no flow satisfies all node demands")
-        return flow_cost, _build_flow_dict(G, R, capacity, weight)
+        return flow_cost, _build_flow_dict(G, R, edges)
 
     R_nodes = R.nodes
     R_succ = R.succ
@@ -407,4 +409,4 @@ def capacity_scaling(
                 if flow > 0:
                     flow_cost += flow * e["weight"]
 
-    return flow_cost, _build_flow_dict(G, R, capacity, weight)
+    return flow_cost, _build_flow_dict(G, R, edges)

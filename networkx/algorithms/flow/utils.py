@@ -196,7 +196,8 @@ def _capacity_function(G, capacity):
     Parameters
     ----------
     G : NetworkX graph
-        MultiGraph and MultiDiGraph are not supported.
+        For a multigraph, the callable is called once for each parallel
+        edge, with the attribute dictionary of that edge.
 
     capacity : string or callable
         If callable, the callable is returned unchanged. For it to work
@@ -229,3 +230,41 @@ def _capacity_function(G, capacity):
     # string representing the edge attribute containing the capacity of
     # the edge.
     return lambda u, v, data: data.get(capacity, inf)
+
+
+def _cost_function(G, weight):
+    """Returns a callable that returns the cost per unit of flow on an edge.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+        For a multigraph, the callable is called once for each parallel
+        edge, with the attribute dictionary of that edge.
+
+    weight : string or callable
+        If callable, the callable is returned unchanged. For it to work
+        it must accept exactly three positional arguments
+        ``(u, v, edge_attrs)``, where `u` and `v` are the endpoints of
+        an edge and ``edge_attrs`` is the corresponding edge attribute
+        dictionary. The callable must return either None (to hide an edge)
+        or a number representing the cost.
+
+        If string, it is interpreted as the key of an edge attribute storing
+        the cost. In this case, a new callable is returned that accepts
+        ``(u, v, edge_attrs)`` and returns ``edge_attrs[weight]``.
+
+    Returns
+    -------
+    callable
+        A callable with signature ``(u, v, edge_attrs)`` that returns the
+        cost of sending one unit of flow through the edge joining nodes
+        `u` and `v`.
+
+    Notes
+    -----
+    If `weight` is a string and the specified attribute is not present on
+    an edge, that edge is assumed to have zero cost.
+    """
+    if callable(weight):
+        return weight
+    return lambda u, v, data: data.get(weight, 0)

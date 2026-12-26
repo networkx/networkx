@@ -10,13 +10,11 @@ from math import ceil, sqrt
 import networkx as nx
 from networkx.utils import not_implemented_for
 
-from .utils import _capacity_function
+from .utils import _capacity_function, _cost_function
 
 
 class _DataEssentialsAndFunctions:
-    def __init__(
-        self, G, multigraph, demand="demand", capacity="capacity", weight="weight"
-    ):
+    def __init__(self, G, multigraph, demand, capacity, weight):
         # Number all nodes and edges and hereafter reference them using ONLY their numbers
         self.node_list = list(G)  # nodes
         self.node_indices = {u: i for i, u in enumerate(self.node_list)}  # node indices
@@ -32,40 +30,32 @@ class _DataEssentialsAndFunctions:
         self.edge_capacities = []  # edge capacities
         self.edge_weights = []  # edge weights
 
+        # Edges left out of the simplex as (edge, capacity, weight): self-loops,
+        # zero-capacity edges and hidden edges, which have capacity None.
+        self.other_edges = []
+
         if not multigraph:
             edges = G.edges(data=True)
         else:
             edges = G.edges(data=True, keys=True)
 
-        inf = float("inf")
-
-        # Optimization: Normalize capacity to a callable using the shared utility
-        # This removes the need to check "if callable" inside loops
-        get_cap = _capacity_function(G, capacity)
-
-        # Filtering in one-pass with walrus operator
-        # Catch the capacity in 'cap' to check it, preventing double-calculation overhead
-        edges = (
-            e
-            for e in edges
-            if e[0] != e[1]
-            and (cap := get_cap(e[0], e[1], e[-1])) is not None
-            and cap != 0
-        )
-
-        # Populating lists
-        for i, e in enumerate(edges):
-            self.edge_sources.append(self.node_indices[e[0]])
-            self.edge_targets.append(self.node_indices[e[1]])
-
-            if multigraph:
-                self.edge_keys.append(e[2])
-
-            self.edge_indices[e[:-1]] = len(self.edge_indices)
-
-            # Recalculate is cheap here since it's just a lookup or simple call
-            self.edge_capacities.append(get_cap(e[0], e[1], e[-1]))
-            self.edge_weights.append(e[-1].get(weight, 0))
+        for e in edges:
+            u, v, d = e[0], e[1], e[-1]
+            e = e[:-1]
+            cap = capacity(u, v, d)
+            w = weight(u, v, d)
+            if cap is None or w is None:
+                self.other_edges.append((e, None, None))
+            elif u == v or cap == 0:
+                self.other_edges.append((e, cap, w))
+            else:
+                self.edge_sources.append(self.node_indices[u])
+                self.edge_targets.append(self.node_indices[v])
+                if multigraph:
+                    self.edge_keys.append(e[2])
+                self.edge_indices[e] = len(self.edge_indices)
+                self.edge_capacities.append(cap)
+                self.edge_weights.append(w)
 
         # spanning tree specific data to be initialized
 
@@ -390,13 +380,19 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
         returned by the function. The function must accept exactly three
         positional arguments: the two endpoints of an edge and the
         dictionary of edge attributes for that edge. The function must
-        return a number or None to indicate a hidden edge.
+        return a number or None to indicate a hidden edge. For a
+        multigraph, the function is called once for each parallel edge,
+        with the attribute dictionary of that edge.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. It is called as `capacity` is, and must return a
+        number or None to indicate a hidden edge.
 
     Returns
     -------
@@ -525,9 +521,6 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
     # Problem essentials extraction and sanity check
     ###########################################################################
 
-    # --- DECORATOR IMPLEMENTATION (Using Shared Utility) ---
-    capacity = _capacity_function(G, capacity)
-
     if len(G) == 0:
         raise nx.NetworkXError("graph has no nodes")
 
@@ -535,8 +528,15 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
 
     # extracting data essential to problem
     DEAF = _DataEssentialsAndFunctions(
-        G, multigraph, demand=demand, capacity=capacity, weight=weight
+        G,
+        multigraph,
+        demand,
+        _capacity_function(G, capacity),
+        _cost_function(G, weight),
     )
+    selfloops = [
+        (e, c, w) for e, c, w in DEAF.other_edges if e[0] == e[1] and c is not None
+    ]
 
     ###########################################################################
     # Quick Error Detection
@@ -549,13 +549,9 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
     for e, w in zip(DEAF.edge_indices, DEAF.edge_weights):
         if abs(w) == inf:
             raise nx.NetworkXError(f"edge {e!r} has infinite weight")
-    if not multigraph:
-        edges = nx.selfloop_edges(G, data=True)
-    else:
-        edges = nx.selfloop_edges(G, data=True, keys=True)
-    for e in edges:
-        if abs(e[-1].get(weight, 0)) == inf:
-            raise nx.NetworkXError(f"edge {e[:-1]!r} has infinite weight")
+    for e, _, w in selfloops:
+        if abs(w) == inf:
+            raise nx.NetworkXError(f"edge {e!r} has infinite weight")
 
     ###########################################################################
     # Quick Infeasibility Detection
@@ -563,21 +559,11 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
 
     if sum(DEAF.node_demands) != 0:
         raise nx.NetworkXUnfeasible("total node demand is not zero")
-    for e, c in zip(DEAF.edge_indices, DEAF.edge_capacities):
+    for e, c in chain(
+        zip(DEAF.edge_indices, DEAF.edge_capacities), ((e, c) for e, c, _ in selfloops)
+    ):
         if c < 0:
             raise nx.NetworkXUnfeasible(f"edge {e!r} has negative capacity")
-
-    if not multigraph:
-        edges = nx.selfloop_edges(G, data=True)
-    else:
-        edges = nx.selfloop_edges(G, data=True, keys=True)
-
-    for e in edges:
-        d = e[-1]
-        cap = capacity(e[0], e[1], d)
-
-        if cap is not None and cap < 0:
-            raise nx.NetworkXUnfeasible(f"edge {e[:-1]!r} has negative capacity")
 
     ###########################################################################
     # Initialization
@@ -642,19 +628,8 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
     if any(DEAF.edge_flow[i] != 0 for i in range(-n, 0)):
         raise nx.NetworkXUnfeasible("no flow satisfies all node demands")
 
-    # Check for negative cycle in self-loops
-    has_neg_cycle = False
-    for e in nx.selfloop_edges(G, data=True):
-        d = e[-1]
-        cap = capacity(e[0], e[1], d)
-
-        if cap == inf and d.get(weight, 0) < 0:
-            has_neg_cycle = True
-            break
-
-    if (
-        any(DEAF.edge_flow[i] * 2 >= faux_inf for i in range(DEAF.edge_count))
-        or has_neg_cycle
+    if any(DEAF.edge_flow[i] * 2 >= faux_inf for i in range(DEAF.edge_count)) or any(
+        c == inf and w < 0 for _, c, w in selfloops
     ):
         raise nx.NetworkXUnbounded("negative cycle with infinite capacity found")
 
@@ -687,33 +662,18 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
     if not multigraph:
         for e in zip(DEAF.edge_sources, DEAF.edge_targets, DEAF.edge_flow):
             add_entry(e)
-        edges = G.edges(data=True)
     else:
         for e in zip(
             DEAF.edge_sources, DEAF.edge_targets, DEAF.edge_keys, DEAF.edge_flow
         ):
             add_entry(e)
-        edges = G.edges(data=True, keys=True)
 
-    for e in edges:
-        d = e[-1]
-        # Determine capacity for this edge
-        cap = capacity(e[0], e[1], d)
-
-        if e[0] != e[1]:
-            # FIX: Only add 0-flow entry if cap is 0. If cap is None, skip it entirely.
-            if cap == 0:
-                add_entry(e[:-1] + (0,))
+    for e, c, w in DEAF.other_edges:
+        if e[0] == e[1] and c is not None and w < 0:
+            # Always saturate negative self-loops.
+            flow_cost += w * c
+            add_entry(e + (c,))
         else:
-            # Self-loops
-            w = d.get(weight, 0)
-            if w >= 0:
-                add_entry(e[:-1] + (0,))
-            else:
-                # Negative weight self-loop: fill with capacity
-                if cap is None:
-                    cap = 0
-                flow_cost += w * cap
-                add_entry(e[:-1] + (cap,))
+            add_entry(e + (0,))
 
     return flow_cost, flow_dict

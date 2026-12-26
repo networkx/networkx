@@ -6,9 +6,13 @@ __all__ = ["min_cost_flow_cost", "min_cost_flow", "cost_of_flow", "max_flow_min_
 
 import networkx as nx
 
+from .utils import _cost_function
+
 
 @nx._dispatchable(
-    node_attrs="demand", edge_attrs={"capacity": float("inf"), "weight": 0}
+    node_attrs="demand",
+    edge_attrs={"capacity": float("inf"), "weight": 0},
+    preserve_edge_attrs=True,
 )
 def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight"):
     r"""Find the cost of a minimum cost flow satisfying all demands in digraph G.
@@ -34,17 +38,28 @@ def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight")
         this attribute is not present, a node is considered to have 0
         demand. Default value: 'demand'.
 
-    capacity : string
-        Edges of the graph G are expected to have an attribute capacity
-        that indicates how much flow the edge can support. If this
-        attribute is not present, the edge is considered to have
-        infinite capacity. Default value: 'capacity'.
+    capacity : string or function, optional (default='capacity')
+        If this is a string, then edge capacity will be accessed via the
+        edge attribute with this key (that is, the capacity of the edge
+        joining `u` to `v` will be ``G.edges[u, v][capacity]``). If no
+        such edge attribute exists, the capacity of the edge is assumed to
+        be infinite.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+        If this is a function, the capacity of an edge is the value
+        returned by the function. The function must accept exactly three
+        positional arguments: the two endpoints of an edge and the
+        dictionary of edge attributes for that edge. The function must
+        return a number or None to indicate a hidden edge.
+
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. It is called as `capacity` is, and must return a
+        number or None to indicate a hidden edge.
 
     Returns
     -------
@@ -100,7 +115,9 @@ def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight")
 
 
 @nx._dispatchable(
-    node_attrs="demand", edge_attrs={"capacity": float("inf"), "weight": 0}
+    node_attrs="demand",
+    edge_attrs={"capacity": float("inf"), "weight": 0},
+    preserve_edge_attrs=True,
 )
 def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
     r"""Returns a minimum cost flow satisfying all demands in digraph G.
@@ -126,17 +143,28 @@ def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
         this attribute is not present, a node is considered to have 0
         demand. Default value: 'demand'.
 
-    capacity : string
-        Edges of the graph G are expected to have an attribute capacity
-        that indicates how much flow the edge can support. If this
-        attribute is not present, the edge is considered to have
-        infinite capacity. Default value: 'capacity'.
+    capacity : string or function, optional (default='capacity')
+        If this is a string, then edge capacity will be accessed via the
+        edge attribute with this key (that is, the capacity of the edge
+        joining `u` to `v` will be ``G.edges[u, v][capacity]``). If no
+        such edge attribute exists, the capacity of the edge is assumed to
+        be infinite.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+        If this is a function, the capacity of an edge is the value
+        returned by the function. The function must accept exactly three
+        positional arguments: the two endpoints of an edge and the
+        dictionary of edge attributes for that edge. The function must
+        return a number or None to indicate a hidden edge.
+
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. It is called as `capacity` is, and must return a
+        number or None to indicate a hidden edge.
 
     Returns
     -------
@@ -192,7 +220,7 @@ def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
     return nx.network_simplex(G, demand=demand, capacity=capacity, weight=weight)[1]
 
 
-@nx._dispatchable(edge_attrs={"weight": 0})
+@nx._dispatchable(edge_attrs={"weight": 0}, preserve_edge_attrs=True)
 def cost_of_flow(G, flowDict, weight="weight"):
     """Compute the cost of the flow given by flowDict on graph G.
 
@@ -206,11 +234,18 @@ def cost_of_flow(G, flowDict, weight="weight"):
         DiGraph on which a minimum cost flow satisfying all demands is
         to be found.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. The function must accept exactly three
+        positional arguments: the two endpoints of an edge and the
+        dictionary of edge attributes for that edge. The function must
+        return a number or None to indicate a hidden edge, which then
+        adds nothing to the cost.
 
     flowDict : dictionary
         Dictionary of dictionaries keyed by nodes such that
@@ -249,10 +284,17 @@ def cost_of_flow(G, flowDict, weight="weight"):
     >>> nx.cost_of_flow(G, flowDict)
     24
     """
-    return sum((flowDict[u][v] * d.get(weight, 0) for u, v, d in G.edges(data=True)))
+    weight = _cost_function(G, weight)
+    return sum(
+        flowDict[u][v] * w
+        for u, v, d in G.edges(data=True)
+        if (w := weight(u, v, d)) is not None
+    )
 
 
-@nx._dispatchable(edge_attrs={"capacity": float("inf"), "weight": 0})
+@nx._dispatchable(
+    edge_attrs={"capacity": float("inf"), "weight": 0}, preserve_edge_attrs=True
+)
 def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
     """Returns a maximum (s, t)-flow of minimum cost.
 
@@ -272,17 +314,28 @@ def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
     t : node label
         Destination of the flow.
 
-    capacity : string
-        Edges of the graph G are expected to have an attribute capacity
-        that indicates how much flow the edge can support. If this
-        attribute is not present, the edge is considered to have
-        infinite capacity. Default value: 'capacity'.
+    capacity : string or function, optional (default='capacity')
+        If this is a string, then edge capacity will be accessed via the
+        edge attribute with this key (that is, the capacity of the edge
+        joining `u` to `v` will be ``G.edges[u, v][capacity]``). If no
+        such edge attribute exists, the capacity of the edge is assumed to
+        be infinite.
 
-    weight : string
-        Edges of the graph G are expected to have an attribute weight
-        that indicates the cost incurred by sending one unit of flow on
-        that edge. If not present, the weight is considered to be 0.
-        Default value: 'weight'.
+        If this is a function, the capacity of an edge is the value
+        returned by the function. The function must accept exactly three
+        positional arguments: the two endpoints of an edge and the
+        dictionary of edge attributes for that edge. The function must
+        return a number or None to indicate a hidden edge.
+
+    weight : string or function, optional (default='weight')
+        The cost incurred by sending one unit of flow on an edge. If this
+        is a string, then edge cost will be accessed via the edge
+        attribute with this key. If no such edge attribute exists, the
+        cost of the edge is assumed to be 0.
+
+        If this is a function, the cost of an edge is the value returned
+        by the function. It is called as `capacity` is, and must return a
+        number or None to indicate a hidden edge.
 
     Returns
     -------
