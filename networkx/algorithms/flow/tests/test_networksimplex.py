@@ -504,4 +504,4 @@ def test_callable_capacity_none():
 
     # Assertion:
     assert min_cost == 100
-    assert "hidden" not in flow_dict["s"]
+    assert flow_dict["s"]["hidden"] == 0
