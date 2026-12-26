@@ -125,6 +125,12 @@ def test_havel_hakimi_construction():
     pytest.raises(nx.NetworkXError, nx.havel_hakimi_graph, z, create_using=nx.DiGraph())
 
 
+def test_havel_hakimi_preserves_isolate_position():
+    degrees = [1, 0, 2, 1]
+    G = nx.havel_hakimi_graph(degrees)
+    assert dict(G.degree) == dict(enumerate(degrees))
+
+
 def test_directed_havel_hakimi():
     # Test range of valid directed degree sequences
     n, r = 100, 10
@@ -142,7 +148,7 @@ def test_directed_havel_hakimi():
     # Test non-graphical sequence
     dout = [1000, 3, 3, 3, 3, 2, 2, 2, 1, 1, 1]
     din = [103, 102, 102, 102, 102, 102, 102, 102, 102, 102]
-    pytest.raises(nx.exception.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
+    pytest.raises(nx.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
     # Test valid sequences
     dout = [1, 1, 1, 1, 1, 2, 2, 2, 3, 4]
     din = [2, 2, 2, 2, 2, 2, 2, 2, 0, 2]
@@ -153,10 +159,10 @@ def test_directed_havel_hakimi():
     assert sorted(din) == sorted(din2)
     # Test unequal sums
     din = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
-    pytest.raises(nx.exception.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
+    pytest.raises(nx.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
     # Test for negative values
     din = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, -2]
-    pytest.raises(nx.exception.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
+    pytest.raises(nx.NetworkXError, nx.directed_havel_hakimi_graph, din, dout)
 
 
 @pytest.mark.parametrize(

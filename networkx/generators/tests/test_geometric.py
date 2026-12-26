@@ -282,6 +282,17 @@ class TestNavigableSmallWorldGraph:
         assert G1.number_of_edges() > G2.number_of_edges()
         assert G2.number_of_edges() > G3.number_of_edges()
 
+    def test_no_selfloops(self):
+        """Navigable small world never generates self-loops."""
+        G = nx.navigable_small_world_graph(3)
+        assert list(nx.selfloop_edges(G)) == []
+
+    @pytest.mark.parametrize("q", [0, 1])
+    def test_singleton(self, q):
+        G = nx.navigable_small_world_graph(1, q=q)
+        assert set(G) == {(0, 0)}
+        assert G.number_of_edges() == 0
+
 
 class TestThresholdedRandomGeometricGraph:
     """Unit tests for :func:`~networkx.thresholded_random_geometric_graph`"""
@@ -486,3 +497,11 @@ def test_compare_mean_kappas_different_gammas_S1():
     kappas2 = nx.get_node_attributes(G2, "kappa")
     mean_kappas2 = sum(kappas2.values()) / len(kappas2)
     assert math.fabs(mean_kappas1 - mean_kappas2) < 1
+
+
+def test_S1_kappas_mean_degree_from_values():
+    # See gh-8726
+    kappas = {n: d for d, n in enumerate("abcde", start=1)}
+    # Smoke test: ensure no TypeError
+    G = nx.geometric_soft_configuration_graph(beta=2.5, kappas=kappas)
+    assert max([d for _, d in G.degree]) <= len(kappas)

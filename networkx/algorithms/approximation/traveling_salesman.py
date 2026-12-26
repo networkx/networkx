@@ -355,6 +355,11 @@ def traveling_salesman_problem(
     return best_path
 
 
+# Node attribute asadpour_atsp uses to pass the demands to min_cost_flow. It is
+# removed from G again before asadpour_atsp returns.
+_ASADPOUR_DEMAND = "__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"
+
+
 @not_implemented_for("undirected")
 @py_random_state(2)
 @nx._dispatchable(edge_attrs="weight", mutates_input=True)
@@ -411,6 +416,13 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
 
     NetworkXNotImplemented
         If `G` is an undirected graph.
+
+    Notes
+    -----
+    The internal min cost flow step needs node demands, which are stored on `G`
+    under the node attribute ``"__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"`` and
+    removed again before this function returns. A node attribute of that name
+    does not survive the call; no other node or edge data on `G` is touched.
 
     References
     ----------
@@ -496,12 +508,19 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
         else:
             t_star.add_edge(v, u, **{weight: d})
 
-    # Find the node demands needed to neutralize the flow of t_star in G
+    # Find the node demands needed to neutralize the flow of t_star in G. The
+    # demands are only an input to the min cost flow below, so they go under a
+    # sentinel attribute name which is dropped again afterwards. That leaves the
+    # input graph unchanged without copying it.
     node_demands = {n: t_star.out_degree(n) - t_star.in_degree(n) for n in t_star}
-    nx.set_node_attributes(G, node_demands, "demand")
+    nx.set_node_attributes(G, node_demands, _ASADPOUR_DEMAND)
 
     # Find the min_cost_flow
-    flow_dict = nx.min_cost_flow(G, "demand")
+    try:
+        flow_dict = nx.min_cost_flow(G, _ASADPOUR_DEMAND)
+    finally:
+        for n in node_demands:
+            del G.nodes[n][_ASADPOUR_DEMAND]
 
     # Build the flow into t_star
     for source, values in flow_dict.items():
@@ -724,7 +743,7 @@ def held_karp_ascent(G, weight="weight"):
 
         Parameters
         ----------
-        k_xy : set
+        k : set
             The set of 1-arborescences which have the minimum rate of increase
             in the direction of ascent
 
@@ -1104,14 +1123,14 @@ def simulated_annealing_tsp(
 
         - "1-1": 1-1 exchange which transposes the position
           of two elements of the current solution.
-          The function called is :func:`swap_two_nodes`.
+          The function called is ``swap_two_nodes``.
           For example if we apply 1-1 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can get the following by the transposition of 1 and 4 elements:
           ``A' = [3, 2, 4, 1, 3]``
         - "1-0": 1-0 exchange which moves an node in the solution
           to a new position.
-          The function called is :func:`move_one_node`.
+          The function called is ``move_one_node``.
           For example if we apply 1-0 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can transfer the fourth element to the second position:
@@ -1331,14 +1350,14 @@ def threshold_accepting_tsp(
 
         - "1-1": 1-1 exchange which transposes the position
           of two elements of the current solution.
-          The function called is :func:`swap_two_nodes`.
+          The function called is ``swap_two_nodes``.
           For example if we apply 1-1 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can get the following by the transposition of 1 and 4 elements:
           ``A' = [3, 2, 4, 1, 3]``
         - "1-0": 1-0 exchange which moves an node in the solution
           to a new position.
-          The function called is :func:`move_one_node`.
+          The function called is ``move_one_node``.
           For example if we apply 1-0 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can transfer the fourth element to the second position:

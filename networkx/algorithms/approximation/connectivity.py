@@ -160,6 +160,9 @@ def node_connectivity(G, s=None, t=None):
     to two different node independent paths. Thus it only guarantees an
     strict lower bound on node connectivity.
 
+    The local node connectivity of an ordered pair of nodes of a digraph
+    is not symmetric, so both orders of each pair are considered [2]_.
+
     See also
     --------
     all_pairs_node_connectivity
@@ -170,6 +173,11 @@ def node_connectivity(G, s=None, t=None):
     .. [1] White, Douglas R., and Mark Newman. 2001 A Fast Algorithm for
         Node-Independent Paths. Santa Fe Institute Working Paper #01-07-035
         http://eclectic.ss.uci.edu/~drwhite/working.pdf
+
+    .. [2] Shimon Even and R. Endre Tarjan. Network Flow and Testing Graph
+        Connectivity. SIAM Journal on Computing, Volume 4, Issue 4,
+        pp. 507-518, 1975.
+        https://doi.org/10.1137/0204043
 
     """
     if (s is not None and t is None) or (s is None and t is not None):
@@ -191,26 +199,51 @@ def node_connectivity(G, s=None, t=None):
         def neighbors(v):
             return itertools.chain(G.predecessors(v), G.successors(v))
 
+        # Isolating a node only requires removing all its predecessors or all
+        # its successors, so the bound is the smaller of the two.
+        def degree(v):
+            return min(len(G.pred[v].keys() - {v}), len(G.succ[v].keys() - {v}))
+
+        # In a digraph the local node connectivity of an ordered pair is not
+        # symmetric, and v has to lie on the source side of a minimum node cut
+        # for its value to be the right one, so both orders are needed. Page
+        # 513 of [2] states that for a digraph both N(v, w) and N(w, v) have to
+        # be computed.
+        def ordered_pairs(v, w):
+            return ((v, w), (w, v))
+
     else:
         connected_func = nx.is_connected
         iter_func = itertools.combinations
         neighbors = G.neighbors
 
+        def degree(v):
+            return len(G[v].keys() - {v})
+
+        def ordered_pairs(v, w):
+            return ((v, w),)
+
     if not connected_func(G):
         return 0
 
-    # Choose a node with minimum degree
-    v, minimum_degree = min(G.degree(), key=itemgetter(1))
-    # Node connectivity is bounded by minimum degree
-    K = minimum_degree
+    # Choose a node with minimum degree. Node connectivity is bounded by the
+    # number of distinct neighbors. `G.degree` cannot be used here because
+    # parallel edges do not add connectivity and self-loops are irrelevant
+    # for it.
+    v, K = min(((n, degree(n)) for n in G), key=itemgetter(1))
+    # Neighbors of v, excluding v itself if it has a self-loop. For digraphs
+    # this deduplicates the nodes that are both predecessors and successors.
+    v_nbrs = set(neighbors(v)) - {v}
     # compute local node connectivity with all non-neighbors nodes
     # and store the minimum
-    for w in set(G) - set(neighbors(v)) - {v}:
-        K = min(K, local_node_connectivity(G, v, w, cutoff=K))
+    for w in set(G) - v_nbrs - {v}:
+        for s, t in ordered_pairs(v, w):
+            K = min(K, local_node_connectivity(G, s, t, cutoff=K))
     # Same for non adjacent pairs of neighbors of v
-    for x, y in iter_func(neighbors(v), 2):
-        if y not in G[x] and x != y:
-            K = min(K, local_node_connectivity(G, x, y, cutoff=K))
+    for x, y in iter_func(v_nbrs, 2):
+        if y in G[x]:
+            continue
+        K = min(K, local_node_connectivity(G, x, y, cutoff=K))
     return K
 
 
@@ -233,8 +266,8 @@ def all_pairs_node_connectivity(G, nbunch=None, cutoff=None):
     ----------
     G : NetworkX graph
 
-    nbunch: container
-        Container of nodes. If provided node connectivity will be computed
+    nbunch : iterable
+        Iterable of nodes. If provided node connectivity will be computed
         only over pairs of nodes in nbunch.
 
     cutoff : integer
@@ -274,8 +307,7 @@ def all_pairs_node_connectivity(G, nbunch=None, cutoff=None):
     """
     if nbunch is None:
         nbunch = G
-    else:
-        nbunch = set(nbunch)
+    all_pairs = {n: {} for n in nbunch}
 
     directed = G.is_directed()
     if directed:
@@ -283,9 +315,7 @@ def all_pairs_node_connectivity(G, nbunch=None, cutoff=None):
     else:
         iter_func = itertools.combinations
 
-    all_pairs = {n: {} for n in nbunch}
-
-    for u, v in iter_func(nbunch, 2):
+    for u, v in iter_func(all_pairs, 2):
         k = local_node_connectivity(G, u, v, cutoff=cutoff)
         all_pairs[u][v] = k
         if not directed:
@@ -309,7 +339,7 @@ def _bidirectional_shortest_path(G, source, target, exclude):
     target : node
         Ending node for path
 
-    exclude: container
+    exclude : container
         Container for nodes to exclude from the search for shortest paths
 
     Returns

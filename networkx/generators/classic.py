@@ -15,7 +15,6 @@ import numbers
 
 import networkx as nx
 from networkx.classes import Graph
-from networkx.exception import NetworkXError
 from networkx.utils import nodes_or_number, pairwise
 
 __all__ = [
@@ -46,24 +45,6 @@ __all__ = [
 # -------------------------------------------------------------------
 #   Some Classic Graphs
 # -------------------------------------------------------------------
-
-
-def _tree_edges(n, r):
-    if n == 0:
-        return
-    # helper function for trees
-    # yields edges in rooted tree at 0 with n nodes and branching ratio r
-    nodes = iter(range(n))
-    parents = [next(nodes)]  # stack of max length r
-    while parents:
-        source = parents.pop(0)
-        for i in range(r):
-            try:
-                target = next(nodes)
-                parents.append(target)
-                yield source, target
-            except StopIteration:
-                break
 
 
 @nx._dispatchable(graphs=None, returns_graph=True)
@@ -100,7 +81,10 @@ def full_rary_tree(r, n, create_using=None):
            James Andrew Storer,  Birkhauser Boston 2001, (page 225).
     """
     G = empty_graph(n, create_using)
-    G.add_edges_from(_tree_edges(n, r))
+    if r > 0:
+        # Nodes are labeled in breadth-first order from the root, so the parent
+        # of node `child` is simply ``(child - 1) // r``.
+        G.add_edges_from(((child - 1) // r, child) for child in range(1, n))
     return G
 
 
@@ -113,10 +97,10 @@ def kneser_graph(n, k):
 
     Parameters
     ----------
-    n: int
+    n : int
         Number of integers from which to make node subsets.
         Subsets are drawn from ``set(range(n))``.
-    k: int
+    k : int
         Size of the subsets.
 
     Returns
@@ -134,9 +118,9 @@ def kneser_graph(n, k):
     True
     """
     if n <= 0:
-        raise NetworkXError("n should be greater than zero")
+        raise nx.NetworkXError("n should be greater than zero")
     if k <= 0 or k > n:
-        raise NetworkXError("k should be greater than zero and smaller than n")
+        raise nx.NetworkXError("k should be greater than zero and smaller than n")
 
     G = nx.Graph()
     # Create all k-subsets of [0, 1, ..., n-1]
@@ -247,14 +231,14 @@ def barbell_graph(m1, m2, create_using=None):
 
     """
     if m1 < 2:
-        raise NetworkXError("Invalid graph description, m1 should be >=2")
+        raise nx.NetworkXError("Invalid graph description, m1 should be >=2")
     if m2 < 0:
-        raise NetworkXError("Invalid graph description, m2 should be >=0")
+        raise nx.NetworkXError("Invalid graph description, m2 should be >=0")
 
     # left barbell
     G = complete_graph(m1, create_using)
     if G.is_directed():
-        raise NetworkXError("Directed Graph not supported")
+        raise nx.NetworkXError("Directed Graph not supported")
 
     # connecting path
     G.add_nodes_from(range(m1, m1 + m2 - 1))
@@ -326,9 +310,9 @@ def complete_graph(n, create_using=None):
 
     Parameters
     ----------
-    n : int or iterable container of nodes
+    n : int or iterable of nodes
         If n is an integer, nodes are from range(n).
-        If n is a container of nodes, those nodes appear in the graph.
+        If n is an iterable of nodes, those nodes appear in the graph.
         Warning: n is not checked for duplicates and if present the
         resulting graph may not be as desired. Make sure you have no duplicates.
     create_using : NetworkX graph constructor, optional (default=nx.Graph)
@@ -487,9 +471,9 @@ def cycle_graph(n, create_using=None):
 
     Parameters
     ----------
-    n : int or iterable container of nodes
+    n : int or iterable of nodes
         If n is an integer, nodes are from `range(n)`.
-        If n is a container of nodes, those nodes appear in the graph.
+        If n is an iterable of nodes, those nodes appear in the graph.
         Warning: n is not checked for duplicates and if present the
         resulting graph may not be as desired. Make sure you have no duplicates.
     create_using : NetworkX graph constructor, optional (default=nx.Graph)
@@ -561,13 +545,13 @@ def dorogovtsev_goltsev_mendes_graph(n, create_using=None):
         https://mathworld.wolfram.com/Dorogovtsev-Goltsev-MendesGraph.html
     """
     if n < 0:
-        raise NetworkXError("n must be greater than or equal to 0")
+        raise nx.NetworkXError("n must be greater than or equal to 0")
 
     G = empty_graph(0, create_using)
     if G.is_directed():
-        raise NetworkXError("directed graph not supported")
+        raise nx.NetworkXError("directed graph not supported")
     if G.is_multigraph():
-        raise NetworkXError("multigraph not supported")
+        raise nx.NetworkXError("multigraph not supported")
 
     G.add_edge(0, 1)
     new_node = 2  # next node to be added
@@ -593,9 +577,9 @@ def empty_graph(n=0, create_using=None, default=Graph):
 
     Parameters
     ----------
-    n : int or iterable container of nodes (default = 0)
+    n : int or iterable of nodes (default = 0)
         If n is an integer, nodes are from `range(n)`.
-        If n is a container of nodes, those nodes appear in the graph.
+        If n is an iterable of nodes, those nodes appear in the graph.
     create_using : Graph Instance, Constructor or None
         Indicator of type of graph to return.
         If a Graph-type instance, then clear and use it.
@@ -697,7 +681,7 @@ def ladder_graph(n, create_using=None):
     """
     G = empty_graph(2 * n, create_using)
     if G.is_directed():
-        raise NetworkXError("Directed Graph not supported")
+        raise nx.NetworkXError("Directed Graph not supported")
     G.add_edges_from(pairwise(range(n)))
     G.add_edges_from(pairwise(range(n, 2 * n)))
     G.add_edges_from((v, v + n) for v in range(n))
@@ -717,9 +701,9 @@ def lollipop_graph(m, n, create_using=None):
 
     Parameters
     ----------
-    m, n : int or iterable container of nodes
+    m, n : int or iterable of nodes
         If an integer, nodes are from ``range(m)`` and ``range(m, m+n)``.
-        If a container of nodes, those nodes appear in the graph.
+        If an iterable of nodes, those nodes appear in the graph.
         Warning: `m` and `n` are not checked for duplicates and if present the
         resulting graph may not be as desired. Make sure you have no duplicates.
 
@@ -745,7 +729,9 @@ def lollipop_graph(m, n, create_using=None):
     m, m_nodes = m
     M = len(m_nodes)
     if M < 2:
-        raise NetworkXError("Invalid description: m should indicate at least 2 nodes")
+        raise nx.NetworkXError(
+            "Invalid description: m should indicate at least 2 nodes"
+        )
 
     n, n_nodes = n
     if isinstance(m, numbers.Integral) and isinstance(n, numbers.Integral):
@@ -755,7 +741,7 @@ def lollipop_graph(m, n, create_using=None):
     # the ball
     G = complete_graph(m_nodes, create_using)
     if G.is_directed():
-        raise NetworkXError("Directed Graph not supported")
+        raise nx.NetworkXError("Directed Graph not supported")
 
     # the stick
     G.add_nodes_from(n_nodes)
@@ -763,7 +749,7 @@ def lollipop_graph(m, n, create_using=None):
         G.add_edges_from(pairwise(n_nodes))
 
     if len(G) != M + N:
-        raise NetworkXError("Nodes must be distinct in containers m and n")
+        raise nx.NetworkXError("Nodes must be distinct in containers m and n")
 
     # connect ball to stick
     if M > 0 and N > 0:
@@ -886,9 +872,9 @@ def tadpole_graph(m, n, create_using=None):
 
     Parameters
     ----------
-    m, n : int or iterable container of nodes
+    m, n : int or iterable of nodes
         If an integer, nodes are from ``range(m)`` and ``range(m,m+n)``.
-        If a container of nodes, those nodes appear in the graph.
+        If an iterable of nodes, those nodes appear in the graph.
         Warning: `m` and `n` are not checked for duplicates and if present the
         resulting graph may not be as desired.
 
@@ -911,13 +897,15 @@ def tadpole_graph(m, n, create_using=None):
     -----
     The 2 subgraphs are joined via an edge ``(m-1, m)``.
     If ``n=0``, this is a cycle graph.
-    `m` and/or `n` can be a container of nodes instead of an integer.
+    `m` and/or `n` can be an iterable of nodes instead of an integer.
 
     """
     m, m_nodes = m
     M = len(m_nodes)
     if M < 2:
-        raise NetworkXError("Invalid description: m should indicate at least 2 nodes")
+        raise nx.NetworkXError(
+            "Invalid description: m should indicate at least 2 nodes"
+        )
 
     n, n_nodes = n
     if isinstance(m, numbers.Integral) and isinstance(n, numbers.Integral):
@@ -926,7 +914,7 @@ def tadpole_graph(m, n, create_using=None):
     # the circle
     G = cycle_graph(m_nodes, create_using)
     if G.is_directed():
-        raise NetworkXError("Directed Graph not supported")
+        raise nx.NetworkXError("Directed Graph not supported")
 
     # the stick
     nx.add_path(G, [m_nodes[-1]] + list(n_nodes))
@@ -978,7 +966,7 @@ def turan_graph(n, r):
     """
 
     if not 1 <= r <= n:
-        raise NetworkXError("Must satisfy 1 <= r <= n")
+        raise nx.NetworkXError("Must satisfy 1 <= r <= n")
 
     partitions = [n // r] * (r - (n % r)) + [n // r + 1] * (n % r)
     G = complete_multipartite_graph(*partitions)
@@ -1011,7 +999,7 @@ def wheel_graph(n, create_using=None):
     _, nodes = n
     G = empty_graph(nodes, create_using)
     if G.is_directed():
-        raise NetworkXError("Directed Graph not supported")
+        raise nx.NetworkXError("Directed Graph not supported")
 
     if len(nodes) > 1:
         hub, *rim = nodes
@@ -1095,7 +1083,9 @@ def complete_multipartite_graph(*subset_sizes):
         subsets = subset_sizes
     else:
         if any(size < 0 for size in subset_sizes):
-            raise NetworkXError(f"Negative number of nodes not valid: {subset_sizes}")
+            raise nx.NetworkXError(
+                f"Negative number of nodes not valid: {subset_sizes}"
+            )
 
     # add nodes with subset attribute
     # while checking that ints are not mixed with iterables
@@ -1103,7 +1093,7 @@ def complete_multipartite_graph(*subset_sizes):
         for i, subset in enumerate(subsets):
             G.add_nodes_from(subset, subset=i)
     except TypeError as err:
-        raise NetworkXError("Arguments must be all ints or all iterables") from err
+        raise nx.NetworkXError("Arguments must be all ints or all iterables") from err
 
     # Across subsets, all nodes should be adjacent.
     # We can use itertools.combinations() because undirected.

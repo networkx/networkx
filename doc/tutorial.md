@@ -109,7 +109,7 @@ G.add_edges_from([(1, 2), (1, 3)])
 ```
 
 or by adding any {term}`ebunch` of edges. An _ebunch_ is any iterable
-container of edge-tuples. An edge-tuple can be a 2-tuple of nodes or a 3-tuple
+of edge-tuples. An edge-tuple can be a 2-tuple of nodes or a 3-tuple
 with 2 nodes followed by an edge attribute dictionary, e.g.,
 `(2, 3, {'weight': 3.1415})`. Edge attributes are discussed further
 {ref}`below <attributes>`.
@@ -197,7 +197,7 @@ G.degree[1]  # the number of edges incident to 1
 
 One can specify to report the edges and degree from a subset of all nodes
 using an {term}`nbunch`. An _nbunch_ is any of: `None` (meaning all nodes),
-a node, or an iterable container of nodes that is not itself a node in the
+a node, or an iterable of nodes that is not itself a node in the
 graph.
 
 ```{code-cell}
@@ -556,7 +556,7 @@ lollipop = nx.lollipop_graph(10, 20)
     ~generators.random_graphs.erdos_renyi_graph
     ~generators.random_graphs.watts_strogatz_graph
     ~generators.random_graphs.barabasi_albert_graph
-    ~generators.random_graphs.random_lobster
+    ~generators.random_graphs.random_lobster_graph
 ```
 
 like so:
@@ -565,7 +565,7 @@ like so:
 er = nx.erdos_renyi_graph(100, 0.15)
 ws = nx.watts_strogatz_graph(30, 3, 0.1)
 ba = nx.barabasi_albert_graph(100, 5)
-red = nx.random_lobster(100, 0.9, 0.9)
+red = nx.random_lobster_graph(100, 0.9, 0.9)
 ```
 
 ### 5. Reading a graph stored in a file using common graph formats
@@ -674,7 +674,7 @@ for precision in [16, 17]:
 
 ## Using NetworkX backends
 
-NetworkX can be configured to use separate thrid-party backends to improve
+NetworkX can be configured to use separate third-party backends to improve
 performance and add functionality. Backends are optional, installed separately,
 and can be enabled either directly in the user's code or through environment
 variables.

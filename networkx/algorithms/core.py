@@ -74,7 +74,7 @@ def core_number(G):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> nx.core_number(H)
     {0: 1, 1: 2, 2: 2, 3: 2, 4: 1, 5: 2, 6: 0}
@@ -186,7 +186,7 @@ def k_core(G, k=None, core_number=None):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})
@@ -250,7 +250,7 @@ def k_shell(G, k=None, core_number=None):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})
@@ -316,7 +316,7 @@ def k_crust(G, k=None, core_number=None):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})
@@ -380,7 +380,7 @@ def k_corona(G, k, core_number=None):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})
@@ -446,7 +446,7 @@ def k_truss(G, k):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})
@@ -516,7 +516,7 @@ def onion_layers(G):
 
     Examples
     --------
-    >>> degrees = [0, 1, 2, 2, 2, 2, 3]
+    >>> degrees = [1, 2, 2, 2, 2, 3, 0]
     >>> H = nx.havel_hakimi_graph(degrees)
     >>> H.degree
     DegreeView({0: 1, 1: 2, 2: 2, 3: 2, 4: 2, 5: 3, 6: 0})

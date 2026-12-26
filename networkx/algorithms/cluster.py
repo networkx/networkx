@@ -1,7 +1,7 @@
 """Algorithms to characterize the number of triangles in a graph."""
 
 from collections import Counter
-from itertools import chain, combinations
+from itertools import chain
 
 import networkx as nx
 from networkx.utils import not_implemented_for
@@ -37,7 +37,7 @@ def triangles(G, nodes=None):
     Returns
     -------
     out : dict or int
-       If `nodes` is a container of nodes, returns number of triangles keyed by node (dict).
+       If `nodes` is an iterable of nodes, returns number of triangles keyed by node (dict).
        If `nodes` is a specific node, returns number of triangles for the node (int).
 
     Examples
@@ -108,10 +108,9 @@ def _triangles_and_degree_iter(G, nodes=None):
         nodes_nbrs = G.adj.items()
     else:
         nodes_nbrs = ((n, G[n]) for n in G.nbunch_iter(nodes))
-
     for v, v_nbrs in nodes_nbrs:
-        vs = set(v_nbrs) - {v}
-        gen_degree = Counter(len(vs & (set(G[w]) - {w})) for w in vs)
+        vs = G._adj[v].keys() - {v}
+        gen_degree = Counter(len(vs & G._adj[w].keys()) - (w in G._adj[w]) for w in vs)
         ntriangles = sum(k * val for k, val in gen_degree.items())
         yield (v, len(vs), ntriangles, gen_degree)
 
@@ -337,8 +336,8 @@ def average_clustering(G, nodes=None, weight=None, count_zeros=True):
     ----------
     G : graph
 
-    nodes : container of nodes, optional (default=all nodes in G)
-       Compute average clustering for nodes in this container.
+    nodes : iterable of nodes, optional (default=all nodes in G)
+       Compute average clustering for nodes in this iterable.
 
     weight : string or None, optional (default=None)
        The edge attribute that holds the numerical value used as a weight.
@@ -561,8 +560,8 @@ def square_clustering(G, nodes=None):
     ----------
     G : graph
 
-    nodes : container of nodes, optional (default=all nodes in G)
-       Compute clustering for nodes in this container.
+    nodes : iterable of nodes, optional (default=all nodes in G)
+       Compute clustering for nodes in this iterable.
 
     Returns
     -------
@@ -683,8 +682,8 @@ def generalized_degree(G, nodes=None):
     ----------
     G : graph
 
-    nodes : container of nodes, optional (default=all nodes in G)
-       Compute the generalized degree for nodes in this container.
+    nodes : iterable of nodes, optional (default=all nodes in G)
+       Compute the generalized degree for nodes in this iterable.
 
     Returns
     -------

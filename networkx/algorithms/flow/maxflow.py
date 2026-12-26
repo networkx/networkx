@@ -77,7 +77,9 @@ def maximum_flow(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     NetworkXError
         The algorithm does not support MultiGraph and MultiDiGraph. If
         the input graph is an instance of one of these two classes, a
-        NetworkXError is raised.
+        NetworkXError is raised. It is also raised if `flow_func` is not
+        callable, or if keyword parameters are passed via ``kwargs``
+        without explicitly setting `flow_func`.
 
     NetworkXUnbounded
         If the graph has a path of infinite capacity, the value of a
@@ -121,7 +123,7 @@ def maximum_flow(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     Specific algorithms may store extra data in :samp:`R`.
 
-    The function should supports an optional boolean parameter value_only. When
+    The function should support an optional boolean parameter value_only. When
     True, it can optionally terminate the algorithm as soon as the maximum flow
     value and the minimum cut can be determined.
 
@@ -153,10 +155,36 @@ def maximum_flow(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     You can also use alternative algorithms for computing the
     maximum flow by using the flow_func parameter.
 
-    >>> from networkx.algorithms.flow import shortest_augmenting_path
-    >>> flow_value == nx.maximum_flow(G, "x", "y", flow_func=shortest_augmenting_path)[
-    ...     0
-    ... ]
+    >>> sap = nx.flow.shortest_augmenting_path
+    >>> flow_value == nx.maximum_flow(G, "x", "y", flow_func=sap)[0]
+    True
+
+    Floating point values can cause round-off errors which change results. For example:
+
+    >>> G = nx.DiGraph()
+    >>> nx.add_path(G, (0, "a", 1))
+    >>> nx.add_path(G, (0, "b", 1))
+    >>> nx.add_path(G, (0, "c", 1))
+    >>> nx.set_edge_attributes(G, {e: 0.3 for e in G.edges}, "capacity")
+
+    All weights are 0.3 which cannot be represented exactly in binary floating point.
+    So the total flow is off a little. In a more complex network the small differences
+    can become larger, and can lead to incorrect flow patterns and/or cut partitions.
+
+    >>> flow_value, flow_dict = nx.maximum_flow(G, 0, 1)
+    >>> flow_value
+    0.8999999999999999
+    >>> flow_value == 0.9
+    False
+
+    We recommend converting floating point to integers when possible based on your
+    knowledge of the weight values and the precision needed. For 6 digits:
+
+    >>> precision = 1e6
+    >>> flow_value, _ = nx.maximum_flow(
+    ...     G, 0, 1, capacity=lambda u, v, d: int(precision * d["capacity"])
+    ... )
+    >>> flow_value / precision == 0.9
     True
 
     """
@@ -233,7 +261,9 @@ def maximum_flow_value(flowG, _s, _t, capacity="capacity", flow_func=None, **kwa
     NetworkXError
         The algorithm does not support MultiGraph and MultiDiGraph. If
         the input graph is an instance of one of these two classes, a
-        NetworkXError is raised.
+        NetworkXError is raised. It is also raised if `flow_func` is not
+        callable, or if keyword parameters are passed via ``kwargs``
+        without explicitly setting `flow_func`.
 
     NetworkXUnbounded
         If the graph has a path of infinite capacity, the value of a
@@ -277,7 +307,7 @@ def maximum_flow_value(flowG, _s, _t, capacity="capacity", flow_func=None, **kwa
 
     Specific algorithms may store extra data in :samp:`R`.
 
-    The function should supports an optional boolean parameter value_only. When
+    The function should support an optional boolean parameter value_only. When
     True, it can optionally terminate the algorithm as soon as the maximum flow
     value and the minimum cut can be determined.
 
@@ -310,8 +340,23 @@ def maximum_flow_value(flowG, _s, _t, capacity="capacity", flow_func=None, **kwa
     True
 
     """
-    flow_value, _ = maximum_flow(flowG, _s, _t, capacity, flow_func, **kwargs)
-    return flow_value
+    if flow_func is None:
+        if kwargs:
+            raise nx.NetworkXError(
+                "You have to explicitly set a flow_func if"
+                " you need to pass parameters via kwargs."
+            )
+        flow_func = default_flow_func
+
+    if not callable(flow_func):
+        raise nx.NetworkXError("flow_func has to be callable.")
+
+    # All flow functions return a residual network R that follows the
+    # conventions described in the Notes section: in particular, they
+    # store the maximum flow value in R.graph["flow_value"].
+    R = flow_func(flowG, _s, _t, capacity=capacity, value_only=True, **kwargs)
+
+    return R.graph["flow_value"]
 
 
 @nx._dispatchable(
@@ -370,12 +415,21 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     partition : pair of node sets
         A partitioning of the nodes that defines a minimum cut.
+        The first set contains the source and the second set the sink.
 
     Raises
     ------
+    NetworkXError
+        The algorithm does not support MultiGraph and MultiDiGraph. If
+        the input graph is an instance of one of these two classes, a
+        NetworkXError is raised. It is also raised if `flow_func` is not
+        callable, if keyword parameters are passed via ``kwargs`` without
+        explicitly setting `flow_func`, or if a cutoff is specified with
+        the :meth:`preflow_push` flow function.
+
     NetworkXUnbounded
         If the graph has a path of infinite capacity, all cuts have
-        infinite capacity and the function raises a NetworkXError.
+        infinite capacity and the function raises a NetworkXUnbounded.
 
     See also
     --------
@@ -414,9 +468,14 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
 
     Specific algorithms may store extra data in :samp:`R`.
 
-    The function should supports an optional boolean parameter value_only. When
-    True, it can optionally terminate the algorithm as soon as the maximum flow
-    value and the minimum cut can be determined.
+    The function should support an optional boolean parameter ``value_only``.
+    When ``True``, it can terminate the algorithm as soon as the maximum
+    flow value and the minimum cut can be determined. This function always
+    calls the flow function with ``value_only=True``.
+
+    The returned partition is determined by reachability to the sink,
+    not from the source. With a maximum preflow, the "reachable from the source"
+    set is not in general a minimum cut while the "can reach the sink" set is.
 
     Examples
     --------
@@ -434,15 +493,15 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
     minimum cut and the node partition:
 
     >>> cut_value, partition = nx.minimum_cut(G, "x", "y")
-    >>> reachable, non_reachable = partition
+    >>> source_set, sink_set = partition
 
-    'partition' here is a tuple with the two sets of nodes that define
-    the minimum cut. You can compute the cut set of edges that induce
-    the minimum cut as follows:
+    The second set is the nodes that can reach the sink in the residual
+    network; the first set is the rest. You can compute the cut set of
+    edges that induce the minimum cut as follows:
 
     >>> cutset = set()
-    >>> for u, nbrs in ((n, G[n]) for n in reachable):
-    ...     cutset.update((u, v) for v in nbrs if v in non_reachable)
+    >>> for u, nbrs in ((n, G[n]) for n in source_set):
+    ...     cutset.update((u, v) for v in nbrs if v in sink_set)
     >>> print(sorted(cutset))
     [('c', 'y'), ('x', 'b')]
     >>> cut_value == sum(G.edges[u, v]["capacity"] for (u, v) in cutset)
@@ -471,18 +530,24 @@ def minimum_cut(flowG, _s, _t, capacity="capacity", flow_func=None, **kwargs):
         raise nx.NetworkXError("cutoff should not be specified.")
 
     R = flow_func(flowG, _s, _t, capacity=capacity, value_only=True, **kwargs)
-    # Remove saturated edges from the residual network
-    cutset = [(u, v, d) for u, v, d in R.edges(data=True) if d["flow"] == d["capacity"]]
-    R.remove_edges_from(cutset)
 
-    # Then, reachable and non reachable nodes from source in the
-    # residual network form the node partition that defines
-    # the minimum cut.
-    non_reachable = set(nx.shortest_path_length(R, target=_t))
-    partition = (set(flowG) - non_reachable, non_reachable)
-    # Finally add again cutset edges to the residual network to make
-    # sure that it is reusable.
-    R.add_edges_from(cutset)
+    # The nodes that can reach _t in the residual network over edges
+    # with spare capacity (flow < capacity) form the sink side of a
+    # minimum cut; the complement is the source side. This is a reverse
+    # breadth-first search from _t (see the residual network conventions
+    # in the Notes).
+    reachable_to_t = {_t}
+    queue = [_t]
+    R_pred = R._pred
+    while queue:
+        next_layer = []
+        for v in queue:
+            for u, attr in R_pred[v].items():
+                if u not in reachable_to_t and attr["flow"] < attr["capacity"]:
+                    reachable_to_t.add(u)
+                    next_layer.append(u)
+        queue = next_layer
+    partition = (set(flowG) - reachable_to_t, reachable_to_t)
     return (R.graph["flow_value"], partition)
 
 
@@ -542,9 +607,17 @@ def minimum_cut_value(flowG, _s, _t, capacity="capacity", flow_func=None, **kwar
 
     Raises
     ------
+    NetworkXError
+        The algorithm does not support MultiGraph and MultiDiGraph. If
+        the input graph is an instance of one of these two classes, a
+        NetworkXError is raised. It is also raised if `flow_func` is not
+        callable, if keyword parameters are passed via ``kwargs`` without
+        explicitly setting `flow_func`, or if a cutoff is specified with
+        the :meth:`preflow_push` flow function.
+
     NetworkXUnbounded
         If the graph has a path of infinite capacity, all cuts have
-        infinite capacity and the function raises a NetworkXError.
+        infinite capacity and the function raises a NetworkXUnbounded.
 
     See also
     --------
@@ -583,7 +656,7 @@ def minimum_cut_value(flowG, _s, _t, capacity="capacity", flow_func=None, **kwar
 
     Specific algorithms may store extra data in :samp:`R`.
 
-    The function should supports an optional boolean parameter value_only. When
+    The function should support an optional boolean parameter value_only. When
     True, it can optionally terminate the algorithm as soon as the maximum flow
     value and the minimum cut can be determined.
 

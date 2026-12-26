@@ -14,7 +14,6 @@ from networkx.classes.reportviews import (
     OutDegreeView,
     OutEdgeView,
 )
-from networkx.exception import NetworkXError
 
 __all__ = ["DiGraph"]
 
@@ -502,10 +501,10 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nodes_for_adding : iterable container
-            A container of nodes (list, dict, set, etc.).
+        nodes_for_adding : iterable
+            An iterable of nodes (list, dict, set, etc.).
             OR
-            A container of (node, attribute dict) tuples.
+            An iterable of (node, attribute dict) tuples.
             Node attributes are updated using the attribute dict.
         attr : keyword arguments, optional (default= no attributes)
             Update attributes for all nodes in nodes.
@@ -610,7 +609,7 @@ class DiGraph(Graph):
             nbrs = self._succ[n]
             del self._node[n]
         except KeyError as err:  # NetworkXError if n not in self
-            raise NetworkXError(f"The node {n} is not in the digraph.") from err
+            raise nx.NetworkXError(f"The node {n} is not in the digraph.") from err
         for u in nbrs:
             del self._pred[u][n]  # remove all edges n-u in digraph
         del self._succ[n]  # remove node from succ
@@ -624,9 +623,9 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nodes : iterable container
-            A container of nodes (list, dict, set, etc.).  If a node
-            in the container is not in the graph it is silently ignored.
+        nodes : iterable
+            An iterable of nodes (list, dict, set, etc.).  If a node
+            in the iterable is not in the graph it is silently ignored.
 
         See Also
         --------
@@ -711,7 +710,7 @@ class DiGraph(Graph):
         >>> e = (1, 2)
         >>> G.add_edge(1, 2)  # explicit two-node form
         >>> G.add_edge(*e)  # single edge as tuple of two nodes
-        >>> G.add_edges_from([(1, 2)])  # add edges from iterable container
+        >>> G.add_edges_from([(1, 2)])  # add edges from iterable
 
         Associate data to edges using keywords:
 
@@ -750,8 +749,8 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        ebunch_to_add : container of edges
-            Each edge given in the container will be added to the
+        ebunch_to_add : iterable of edges
+            Each edge given in the iterable will be added to the
             graph. The edges must be given as 2-tuples (u, v) or
             3-tuples (u, v, d) where d is a dictionary containing edge data.
         attr : keyword arguments, optional
@@ -808,7 +807,7 @@ class DiGraph(Graph):
                 u, v = e
                 dd = {}
             else:
-                raise NetworkXError(f"Edge tuple {e} must be a 2-tuple or 3-tuple.")
+                raise nx.NetworkXError(f"Edge tuple {e} must be a 2-tuple or 3-tuple.")
             if u not in self._succ:
                 if u is None:
                     raise ValueError("None cannot be a node")
@@ -859,7 +858,7 @@ class DiGraph(Graph):
             del self._succ[u][v]
             del self._pred[v][u]
         except KeyError as err:
-            raise NetworkXError(f"The edge {u}-{v} not in graph.") from err
+            raise nx.NetworkXError(f"The edge {u}-{v} not in graph.") from err
         nx._clear_cache(self)
 
     def remove_edges_from(self, ebunch):
@@ -867,8 +866,8 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        ebunch: list or container of edge tuples
-            Each edge given in the list or container will be removed
+        ebunch : iterable of edge tuples
+            Each edge given in the iterable will be removed
             from the graph. The edges can be:
 
                 - 2-tuples (u, v) edge between u and v.
@@ -936,7 +935,7 @@ class DiGraph(Graph):
         try:
             return iter(self._succ[n])
         except KeyError as err:
-            raise NetworkXError(f"The node {n} is not in the digraph.") from err
+            raise nx.NetworkXError(f"The node {n} is not in the digraph.") from err
 
     # digraph definitions
     neighbors = successors
@@ -964,7 +963,7 @@ class DiGraph(Graph):
         try:
             return iter(self._pred[n])
         except KeyError as err:
-            raise NetworkXError(f"The node {n} is not in the digraph.") from err
+            raise nx.NetworkXError(f"The node {n} is not in the digraph.") from err
 
     @cached_property
     def edges(self):
@@ -984,7 +983,7 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges from these nodes.
         data : string or bool, optional (default=False)
             The edge attribute returned in 3-tuple (u, v, ddict[data]).
@@ -1044,7 +1043,7 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
         data : string or bool, optional (default=False)
             The edge attribute returned in 3-tuple (u, v, ddict[data]).
@@ -1089,7 +1088,7 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
 
         weight : string or None, optional (default=None)
@@ -1114,8 +1113,8 @@ class DiGraph(Graph):
         >>> nx.add_path(G, [0, 1, 2, 3])
         >>> G.degree(0)  # node 0 with degree 1
         1
-        >>> list(G.degree([0, 1, 2]))
-        [(0, 1), (1, 2), (2, 2)]
+        >>> dict(G.degree([0, 1, 2]))
+        {0: 1, 1: 2, 2: 2}
 
         """
         return DiDegreeView(self)
@@ -1133,7 +1132,7 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
 
         weight : string or None, optional (default=None)
@@ -1161,8 +1160,8 @@ class DiGraph(Graph):
         >>> nx.add_path(G, [0, 1, 2, 3])
         >>> G.in_degree(0)  # node 0 with degree 0
         0
-        >>> list(G.in_degree([0, 1, 2]))
-        [(0, 0), (1, 1), (2, 1)]
+        >>> dict(G.in_degree([0, 1, 2]))
+        {0: 0, 1: 1, 2: 1}
 
         """
         return InDegreeView(self)
@@ -1180,7 +1179,7 @@ class DiGraph(Graph):
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
 
         weight : string or None, optional (default=None)
@@ -1208,8 +1207,8 @@ class DiGraph(Graph):
         >>> nx.add_path(G, [0, 1, 2, 3])
         >>> G.out_degree(0)  # node 0 with degree 1
         1
-        >>> list(G.out_degree([0, 1, 2]))
-        [(0, 1), (1, 1), (2, 1)]
+        >>> dict(G.out_degree([0, 1, 2]))
+        {0: 1, 1: 1, 2: 1}
 
         """
         return OutDegreeView(self)
