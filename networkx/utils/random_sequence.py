@@ -165,8 +165,8 @@ def discrete_sequence(n, distribution=None, cdistribution=None, seed=None):
     # get a uniform random number
     inputseq = [seed.random() for i in range(n)]
 
-    # choose from CDF
-    seq = [bisect.bisect_left(cdf, s) - 1 for s in inputseq]
+    # Compare as Python floats so low-precision CDF entries don't round s up to 1.
+    seq = [bisect.bisect_right(cdf, s, key=float) - 1 for s in inputseq]
     return seq
 
 

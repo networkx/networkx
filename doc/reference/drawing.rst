@@ -16,7 +16,8 @@ dedicated and fully-featured graph visualization tools are
 `Gephi <https://gephi.org/>`_,
 `Graphviz <http://www.graphviz.org/>`_,
 `Hiveplotlib <https://hiveplotlib.readthedocs.io/>`_,
-`iplotx <https://iplotx.readthedocs.io/>`_ and, for
+`iplotx <https://iplotx.readthedocs.io/>`_,
+`LaNet-vi <https://conexdat.github.io/LaNet-vi/>`_ and, for
 `LaTeX <http://www.latex-project.org/>`_ typesetting,
 `PGF/TikZ <https://github.com/pgf-tikz/pgf/>`_.
 To use these and other such tools, you should export your NetworkX graph into
@@ -26,14 +27,15 @@ choice.
 
 .. tip::
 
-   ``iplotx`` and ``hiveplotlib`` accept NetworkX native data structures without
-   exporting to a file. An example of each is provided below.
+   ``iplotx``, ``hiveplotlib``, and ``lanet_vi`` accept NetworkX graphs directly.
+   An example of each is provided below.
 
 More information on the features provided here are available at
  - matplotlib:  http://matplotlib.org/
  - pygraphviz:  http://pygraphviz.github.io/
  - iplotx: https://iplotx.readthedocs.io/
  - hiveplotlib: https://hiveplotlib.readthedocs.io/
+ - LaNet-vi: https://conexdat.github.io/LaNet-vi/
 
 Matplotlib
 ==========
@@ -115,6 +117,23 @@ See Also
 - `Computing graph metrics <https://hiveplotlib.readthedocs.io/stable/notebooks/computing_graph_metrics.html>`_
 - `Visualizing with other backends <https://hiveplotlib.readthedocs.io/stable/notebooks/hive_plot_viz_outside_matplotlib.html>`_
 - `Hive plots for large networks <https://hiveplotlib.readthedocs.io/stable/notebooks/hive_plots_for_large_networks.html>`_
+
+
+K-Core Visualization with LaNet-vi
+==================================
+``lanet_vi`` draws NetworkX graphs using a k-core decomposition. It arranges
+nodes in concentric shells by core number, with the highest-numbered core at
+the center. The :ref:`gallery example <sphx_glr_auto_examples_external_plot_lanet_vi.py>`
+compares this view with a spring layout.
+
+Example
+-------
+.. code-block:: python
+
+  >>> import networkx as nx
+  >>> import lanet_vi
+  >>> G = nx.les_miserables_graph()
+  >>> lanet_vi.draw(G)
 
 
 Graphviz AGraph (dot)

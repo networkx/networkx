@@ -155,7 +155,9 @@ def _hits_svd(G, max_iter=100, tol=1.0e-8, nstart=None, normalized=True):
     if max_iter <= 0:
         raise nx.PowerIterationFailedConvergence(max_iter)
     try:
-        _, _, vt = sp.sparse.linalg.svds(A, k=1, v0=nstart, maxiter=max_iter, tol=tol)
+        _, _, vt = sp.sparse.linalg.svds(
+            A, k=1, v0=nstart, maxiter=max_iter, tol=tol, rng=None
+        )
     except sp.sparse.linalg.ArpackNoConvergence as exc:
         raise nx.PowerIterationFailedConvergence(max_iter) from exc
 

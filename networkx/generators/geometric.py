@@ -129,7 +129,7 @@ def random_geometric_graph(
     ----------
     n : int or iterable
         Number of nodes or iterable of nodes
-    radius: float
+    radius : float
         Distance threshold value
     dim : int, optional
         Dimension of graph
@@ -226,7 +226,7 @@ def soft_random_geometric_graph(
     ----------
     n : int or iterable
         Number of nodes or iterable of nodes
-    radius: float
+    radius : float
         Distance threshold value
     dim : int, optional
         Dimension of graph
@@ -364,7 +364,7 @@ def geographical_threshold_graph(
     ----------
     n : int or iterable
         Number of nodes or iterable of nodes
-    theta: float
+    theta : float
         Threshold value
     dim : int, optional
         Dimension of graph
@@ -530,9 +530,9 @@ def waxman_graph(
     ----------
     n : int or iterable
         Number of nodes or iterable of nodes
-    beta: float
+    beta : float
         Model parameter
-    alpha: float
+    alpha : float
         Model parameter
     L : float, optional
         Maximum distance between nodes.  If not specified, the actual distance
@@ -653,6 +653,9 @@ def navigable_small_world_graph(n, p=1, q=1, r=2, dim=2, seed=None):
 
       -- [1]_
 
+    For large ``r``, long-range choices may select only nearest neighbors,
+    so they may not add any edges beyond those already created by ``p``.
+
     Parameters
     ----------
     n : int
@@ -686,18 +689,26 @@ def navigable_small_world_graph(n, p=1, q=1, r=2, dim=2, seed=None):
 
     G = nx.DiGraph()
     nodes = list(product(range(n), repeat=dim))
+    if len(nodes) == 1:
+        G.add_nodes_from(nodes)
+        return G
+
     for p1 in nodes:
-        probs = [0]
+        targets = []
+        probs = []
         for p2 in nodes:
             if p1 == p2:
                 continue
             d = sum((abs(b - a) for a, b in zip(p1, p2)))
             if d <= p:
                 G.add_edge(p1, p2)
-            probs.append(d**-r)
+            weight = d**-r
+            if weight > 0:
+                targets.append(p2)
+                probs.append(weight)
         cdf = list(accumulate(probs))
         for _ in range(q):
-            target = nodes[bisect_left(cdf, seed.uniform(0, cdf[-1]))]
+            target = targets[bisect_left(cdf, seed.uniform(0, cdf[-1]))]
             G.add_edge(p1, target)
     return G
 
@@ -735,9 +746,9 @@ def thresholded_random_geometric_graph(
     ----------
     n : int or iterable
         Number of nodes or iterable of nodes
-    radius: float
+    radius : float
         Distance threshold value
-    theta: float
+    theta : float
         Threshold value
     dim : int, optional
         Dimension of graph

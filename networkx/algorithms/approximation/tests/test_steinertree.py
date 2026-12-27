@@ -9,6 +9,14 @@ from networkx.algorithms.approximation.steinertree import (
 from networkx.utils import edges_equal
 
 
+@pytest.mark.parametrize("meth", ["mehlhorn", "kou"])
+@pytest.mark.parametrize("term", ([], [0]))
+def test_single_terminal_raises(meth, term):
+    G = nx.path_graph(3)
+    with pytest.raises(ValueError, match=".*not well defined"):
+        nx.approximation.steiner_tree(G, terminal_nodes=term, method=meth)
+
+
 @pytest.fixture(params=["kou", "mehlhorn"])
 def method(request):
     return request.param

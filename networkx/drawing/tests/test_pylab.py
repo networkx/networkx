@@ -350,11 +350,12 @@ def test_display_edge_style(param_value, expected, graph_type):
 def test_display_node_labels():
     G = nx.path_graph(4)
     canvas = plt.figure().add_subplot(111)
-    nx.display(G, canvas=canvas, node_label={"size": 20})
+    nx.display(G, canvas=canvas, node_label={"size": 20, "rotation": 45})
     labels = [t for t in canvas.get_children() if isinstance(t, mpl.text.Text)]
     for n, l in zip(G.nodes(), labels):
         assert l.get_text() == str(n)
         assert l.get_size() == 20.0
+        assert l.get_rotation() == 45
     plt.close()
 
 
@@ -918,6 +919,35 @@ def test_return_types():
     assert isinstance(edges, list)
     if len(edges) > 0:
         assert isinstance(edges[0], FancyArrowPatch)
+
+
+@pytest.mark.parametrize("graph_type", (nx.Graph, nx.DiGraph, nx.MultiDiGraph))
+@pytest.mark.parametrize("arrows", (True, False, None))
+def test_edge_legend_label(subplots, graph_type, arrows):
+    _, ax = subplots
+    G = nx.path_graph(3, create_using=graph_type)
+    G.add_edge(0, 0)
+    pos = {node: (node, node) for node in G}
+    nx.draw_networkx_edges(
+        G,
+        pos,
+        ax=ax,
+        arrows=arrows,
+        label="edges",
+        edge_color="blue",
+        style="dashed",
+        width=3,
+        alpha=0.5,
+    )
+    handles, labels = ax.get_legend_handles_labels()
+    assert labels == ["edges"]
+    assert len(handles) == 1
+    legend = ax.legend()
+    assert [text.get_text() for text in legend.get_texts()] == ["edges"]
+    if isinstance(handles[0], mpl.lines.Line2D):
+        np.testing.assert_allclose(handles[0].get_color(), (0, 0, 1, 0.5))
+        assert handles[0].get_linewidth() == 3
+        assert handles[0].is_dashed()
 
 
 def test_labels_and_colors():
@@ -1560,7 +1590,8 @@ def test_edge_label_all_connectionstyles(subplots, style):
     hmid = (pos[0][0] + pos[1][0]) / 2
     vmid = (pos[0][1] + pos[1][1]) / 2
     if name in {"arc", "arc3"}:  # The label should be at roughly the midpoint.
-        assert labels[edge].x, labels[edge].y == pytest.approx((hmid, vmid))
+        assert labels[edge].x == pytest.approx(hmid, abs=1e-3)
+        assert labels[edge].y == pytest.approx(vmid, abs=1e-3)
     elif name == "bar":  # The label should be below the vertical midpoint.
         assert labels[edge].y < vmid
 
@@ -1575,7 +1606,44 @@ def test_edge_label_label_pos(subplots, label_pos):
     G = nx.DiGraph([edge])
     pos = {n: (n, n) for n in G}
     lbl = nx.draw_networkx_edge_labels(
-        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos, connectionstyle="angle"
+        G, pos, edge_labels={edge: "edge"}, label_pos=label_pos
     )
 
-    assert lbl[edge].x, lbl[edge].y == pytest.approx((label_pos, label_pos))
+    assert lbl[edge].x == pytest.approx(label_pos, abs=0.1)
+    assert lbl[edge].y == pytest.approx(label_pos, abs=0.1)
+
+
+def test_nodes_edges_with_label_appear_in_legend(subplots):
+    """Test that nodes and edges represented by various artists (PathCollection
+    for node markers, LineCollection/FancyArrowPatch for edges) are picked up
+    by the legend via `label` kwarg."""
+    fig, ax = subplots
+
+    G = nx.path_graph(2, create_using=nx.DiGraph)
+    pos = {n: (n, n) for n in G}
+
+    # Create the various (labeled) artists via drawing functions
+    nx.draw_networkx_nodes(G, pos, ax=ax, nodelist=[0], label="start")
+    nx.draw_networkx_nodes(G, pos, ax=ax, nodelist=[1], label="end")
+    nx.draw_networkx_edges(G, pos, ax=ax, arrows=False, label="bidir")
+    nx.draw_networkx_edges(G, pos, ax=ax, edgelist=[(0, 1)], label="fwd")
+    nx.draw_networkx_edges(G, pos, ax=ax, edgelist=[(1, 0)], label="rev")
+
+    # Expected mapping of label names to artist types
+    expected = {
+        "start": mpl.collections.PathCollection,
+        "end": mpl.collections.PathCollection,
+        # NOTE: matplotlib's default legend_handler for LineCollection produces
+        # a Line2D legend handle
+        "bidir": mpl.lines.Line2D,
+        "fwd": mpl.patches.FancyArrowPatch,
+        "rev": mpl.patches.FancyArrowPatch,
+    }
+
+    # Actual mapping of label names to artist types
+    leg = ax.legend()
+    actual = {t.get_text(): h for t, h in zip(leg.get_texts(), leg.legend_handles)}
+
+    assert actual.keys() == expected.keys()
+    for t, h in actual.items():
+        assert isinstance(h, expected[t])
