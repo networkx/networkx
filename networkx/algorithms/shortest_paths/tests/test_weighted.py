@@ -679,6 +679,7 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
             ]
         )
         cycle = nx.find_negative_cycle(G, 0)
+        assert cycle == [1, 0, 2, 3, 1]
         assert nx.path_weight(G, cycle, "weight") < 0
 
     def test_find_negative_cycle_longer_cycle(self):
@@ -690,7 +691,8 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
 
     def test_find_negative_cycle_no_cycle(self):
         G = nx.path_graph(5, create_using=nx.DiGraph())
-        pytest.raises(nx.NetworkXError, nx.find_negative_cycle, G, 3)
+        with pytest.raises(nx.NetworkXError):
+            nx.find_negative_cycle(G, 3)
 
     def test_find_negative_cycle_single_edge(self):
         G = nx.Graph()
