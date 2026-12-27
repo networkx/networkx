@@ -451,9 +451,10 @@ def _bounded_cycle_search(G, path, length_bound):
                 yield path[:]
                 blen[-1] = 1
             elif len(path) < lock.get(w, length_bound):
+                # Record the depth used in the lock comparison.
+                lock[w] = len(path)
                 path.append(w)
                 blen.append(length_bound)
-                lock[w] = len(path)
                 stack.append(iter(G[w]))
                 break
         else:

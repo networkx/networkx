@@ -647,6 +647,32 @@ class TestCycleEnumeration:
         expected = (2**5 - 1) - 11  # 11 disjoint combinations
         self.check_cycle_algorithm(testG, expected)
 
+    def test_simple_cycles_bounded_diamond_chain(self):
+        from networkx.algorithms.cycles import _bounded_cycle_search
+
+        class CountingPath(list):
+            extensions = 0
+
+            def append(self, node):
+                self.extensions += 1
+                super().append(node)
+
+        t = 8
+        G = nx.DiGraph()
+        for i in range(t):
+            for branch in ("a", "b"):
+                G.add_edge(i, (branch, i))
+                G.add_edge((branch, i), i + 1)
+        G.add_edge(t, 0)
+
+        # Equal-depth branches should not repeat unsuccessful searches.
+        path = CountingPath([0])
+        assert list(_bounded_cycle_search(G, path, 2 * t)) == []
+        assert path.extensions <= len(G) - 1
+
+        self.check_cycle_algorithm(G, 0, length_bound=2 * t)
+        self.check_cycle_algorithm(G, 2**t, length_bound=2 * t + 1)
+
     def test_simple_cycles_bounded(self):
         # iteratively construct a cluster of nested cycles running in the same direction
         # there should be one cycle of every length
