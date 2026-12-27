@@ -106,6 +106,16 @@ def to_networkx_graph(data, create_using=None, multigraph_input=False):
             except Exception as err2:
                 raise TypeError("Input is not known type.") from err2
 
+    # Materialize iterators/generators up front so a failed conversion does
+    # not leave a partially consumed iterator for later attempts (see #9134).
+    if isinstance(data, (Iterator, Generator)) and not isinstance(
+        data, (list, tuple, set, frozenset, nx.reportviews.EdgeViewABC)
+    ):
+        try:
+            data = list(data)
+        except Exception as err:
+            raise nx.NetworkXError("Input is not a valid edge list") from err
+
     # edgelists
     if isinstance(data, list | tuple | nx.reportviews.EdgeViewABC | Iterator):
         try:
