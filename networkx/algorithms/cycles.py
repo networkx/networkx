@@ -814,6 +814,16 @@ def recursive_simple_cycles(G):
     --------
     simple_cycles, cycle_basis
     """
+    import warnings
+
+    warnings.warn(
+        (
+            "\n\nrecursive_simple_cycles is deprecated and will be removed in NetworkX 3.10.\n"
+            "Use `simple_cycles` instead.\n"
+        ),
+        DeprecationWarning,
+        stacklevel=5,
+    )
 
     # Jon Olav Vik, 2010-08-09
     def _unblock(thisnode):
