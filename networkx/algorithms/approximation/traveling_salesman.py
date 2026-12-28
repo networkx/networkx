@@ -819,11 +819,9 @@ def held_karp_ascent(G, weight="weight"):
     # Search for a cycle within k_max. If a cycle exists, return it as the
     # solution
     for k in k_max:
-        if len([n for n in k if k.degree(n) == 2]) == G.order():
-            # Tour found
+        if len([n for n in k if k.degree(n) == 2]) == G.order():  # Tour found
+            # Undo modifications to graph weights before returning
             for u, v, d in G.edges(data=True):
-                d[weight] = original_edge_weights[(u, v)]
-            for u, v, d in k.edges(data=True):
                 d[weight] = original_edge_weights[(u, v)]
             return k.size(weight), k
 
