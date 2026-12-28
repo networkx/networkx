@@ -322,6 +322,26 @@ def shortest_path_length(G, source=None, target=None, weight=None, method="dijks
     return paths
 
 
+def _tree_path_length_sum(G, root):
+    """Return the sum of distances over unordered node pairs in a tree."""
+    parent = {root: None}
+    nodes = [root]
+    for node in nodes:
+        for neighbor in G[node]:
+            if neighbor not in parent:
+                parent[neighbor] = node
+                nodes.append(neighbor)
+
+    n = len(nodes)
+    subtree_sizes = dict.fromkeys(nodes, 1)
+    distance_sum = 0
+    for node in reversed(nodes[1:]):
+        size = subtree_sizes[node]
+        distance_sum += size * (n - size)
+        subtree_sizes[parent[node]] += size
+    return distance_sum
+
+
 @nx._dispatchable(edge_attrs="weight")
 def average_shortest_path_length(G, weight=None, method=None):
     r"""Returns the average shortest path length.
@@ -416,6 +436,25 @@ def average_shortest_path_length(G, weight=None, method=None):
     # Shortest path length is undefined if the graph is not connected.
     if not G.is_directed() and not nx.is_connected(G):
         raise nx.NetworkXError("Graph is not connected.")
+
+    # Only bypass the native unweighted search on ordinary, unfiltered
+    # graphs. An explicit weighted algorithm can read an edge attribute
+    # keyed by None. Respect a configured single-source backend as well.
+    if (
+        type(G) is nx.Graph
+        and not hasattr(G, "_graph")
+        and weight is None
+        and type(method) is str
+        and method == "unweighted"
+        and not nx.config.backend_priority.get(
+            "single_source_shortest_path_length", nx.config.backend_priority.algos
+        )
+        and G.number_of_edges() == n - 1
+    ):
+        # Connectivity was checked above. Each tree edge separates exactly
+        # size * (n - size) unordered pairs whose path uses that edge.
+        s = 2 * _tree_path_length_sum(G, next(iter(G)))
+        return s / (n * (n - 1))
 
     # Compute all-pairs shortest paths.
     def path_length(v):

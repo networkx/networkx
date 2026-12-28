@@ -429,6 +429,78 @@ class TestAverageShortestPathLength:
         ans = nx.average_shortest_path_length(nx.path_graph(5))
         assert ans == pytest.approx(2, abs=1e-7)
 
+    @pytest.mark.parametrize("method", [None, "unweighted"])
+    def test_unweighted_tree_uses_edge_contributions(self, method, monkeypatch):
+        G = nx.Graph()
+        G.add_edges_from(
+            [("root", "a"), ("root", "b"), ("a", "c"), ("a", "d"), ("b", "e")]
+        )
+
+        backend_priority = nx.config.backend_priority.get(
+            "single_source_shortest_path_length", nx.config.backend_priority.algos
+        )
+        if backend_priority:
+            # The loopback backend calls the original implementation with a
+            # backend graph. That graph intentionally takes the ordinary
+            # single-source route instead of the native-only fast path.
+            calls = []
+            original = nx.single_source_shortest_path_length
+
+            def observe(graph, source):
+                calls.append(source)
+                return original(graph, source)
+
+            monkeypatch.setattr(nx, "single_source_shortest_path_length", observe)
+        else:
+
+            def fail_if_called(*args, **kwargs):
+                raise AssertionError(
+                    "tree fast path should not run a shortest-path search"
+                )
+
+            monkeypatch.setattr(
+                nx, "single_source_shortest_path_length", fail_if_called
+            )
+        assert nx.average_shortest_path_length(G, method=method) == pytest.approx(
+            2.1333333333333333
+        )
+        if backend_priority:
+            assert calls == list(G)
+
+    @pytest.mark.parametrize(
+        "method", ["dijkstra", "bellman-ford", "floyd-warshall", "floyd-warshall-numpy"]
+    )
+    def test_tree_explicit_method_none_key(self, method):
+        if method == "floyd-warshall-numpy":
+            pytest.importorskip("numpy")
+        G = nx.path_graph(2)
+        G[0][1][None] = 7
+        expected = 1 if nx.config.backend_priority.algos else 7
+        assert nx.average_shortest_path_length(G, method=method) == expected
+        assert nx.average_shortest_path_length(G) == 1
+
+    def test_tree_subclass_keeps_sssp(self):
+        class CustomGraph(nx.Graph):
+            def number_of_edges(self, u=None, v=None):
+                raise AssertionError("unexpected edge count")
+
+        G = CustomGraph()
+        G.add_edges_from([(0, 1), (1, 2), (2, 3)])
+        assert nx.average_shortest_path_length(G) == pytest.approx(5 / 3)
+
+    def test_tree_view_keeps_sssp(self, monkeypatch):
+        G = nx.path_graph(4).copy(as_view=True)
+        called = []
+        original = nx.single_source_shortest_path_length
+
+        def observe(graph, source):
+            called.append(source)
+            return original(graph, source)
+
+        monkeypatch.setattr(nx, "single_source_shortest_path_length", observe)
+        assert nx.average_shortest_path_length(G) == pytest.approx(5 / 3)
+        assert called == list(G)
+
     def test_weighted(self):
         G = nx.Graph()
         nx.add_cycle(G, range(7), weight=2)
