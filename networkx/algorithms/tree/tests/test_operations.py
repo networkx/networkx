@@ -19,6 +19,17 @@ def test_empty_sequence():
     assert T.number_of_edges() == 0
 
 
+def test_empty_sequence_first_label():
+    """Joining the empty sequence honors first_label for the root node."""
+    T = nx.join_trees([], first_label=10)
+    assert list(T) == [10]
+    assert T.number_of_edges() == 0
+    # The labeled singleton must be usable as a rooted tree in a later join.
+    joined = nx.join_trees([(T, 10)], first_label=20)
+    assert set(joined.nodes()) == {20, 21}
+    assert set(joined.neighbors(20)) == {21}
+
+
 def test_single():
     """Joining just one tree yields a tree with one more node."""
     T = nx.empty_graph(1)
