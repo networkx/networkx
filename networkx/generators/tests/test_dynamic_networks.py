@@ -365,3 +365,48 @@ def test_gradient_network_isolated_nodes_and_empty_graph():
     assert H[2][3]["size"] == 3.0
     assert H.has_edge(3, 3)
     assert H[3][3]["size"] == 0.0
+
+
+def test_gradient_network_sequence_attr_callable_typeerror_not_masked():
+    """Internal TypeError in time-dependent attr callables must propagate."""
+
+    def bad_node_val(t):
+        raise TypeError("internal node error")
+
+    def bad_edge_dist(t):
+        raise TypeError("internal edge error")
+
+    G = nx.path_graph(2)
+    G.nodes[0]["value"] = bad_node_val
+    G.nodes[1]["value"] = 1.0
+    with pytest.raises(TypeError, match="internal node error"):
+        list(nx.gradient_network_sequence(G, times=[1]))
+
+    G2 = nx.path_graph(2)
+    G2.nodes[0]["value"] = 0.0
+    G2.nodes[1]["value"] = 5.0
+    G2[0][1]["distance"] = bad_edge_dist
+    with pytest.raises(TypeError, match="internal edge error"):
+        list(nx.gradient_network_sequence(G2, times=[1]))
+
+    # Uninspectable signature should still be called with t
+    class NoSigTimeAttr:
+        def __call__(self, t):
+            return float(t * 3)
+
+        @property
+        def __signature__(self):
+            raise TypeError("no signature")
+
+    G3 = nx.path_graph(2)
+    G3.nodes[0]["value"] = NoSigTimeAttr()
+    G3.nodes[1]["value"] = 0.0
+    _, H3 = next(nx.gradient_network_sequence(G3, times=[2]))
+    assert H3[1][0]["size"] == 6.0
+
+    # Callable accepting neither 1 nor 0 positional args should raise TypeError
+    G4 = nx.path_graph(2)
+    G4.nodes[0]["value"] = lambda a, b: a + b
+    G4.nodes[1]["value"] = 0.0
+    with pytest.raises(TypeError):
+        list(nx.gradient_network_sequence(G4, times=[1]))

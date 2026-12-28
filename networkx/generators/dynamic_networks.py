@@ -127,7 +127,8 @@ def gradient_network(
         ``(node)``, or parameterless.
     scalar_field_distance : str or Callable, default 'distance'
         The attribute name for the source of the edge distance, or a callable
-        that supplies the distance value given ``(u, v, data)`` or parameterless.
+        that supplies the distance value given ``(u, v, data)``, ``(u, v)``,
+        ``(data)``, or parameterless.
     ascending : bool, default True
         Choose an ascending (True) or descending (False) gradient graph.
 
@@ -201,6 +202,24 @@ def gradient_network(
     return H
 
 
+def _call_with_optional_time(func: Callable, t):
+    try:
+        sig = inspect.signature(func)
+    except (ValueError, TypeError):
+        return func(t)
+
+    try:
+        sig.bind(t)
+    except TypeError:
+        try:
+            sig.bind()
+        except TypeError:
+            return func(t)
+        return func()
+
+    return func(t)
+
+
 def _time_node_value_factory(scalar_field_value):
     if callable(scalar_field_value):
         num_pos = _positional_param_count(scalar_field_value)
@@ -216,10 +235,7 @@ def _time_node_value_factory(scalar_field_value):
             if isinstance(val, dict):
                 return val.get(t, 0)
             if callable(val):
-                try:
-                    return val(t)
-                except TypeError:
-                    return val()
+                return _call_with_optional_time(val, t)
             return val
 
         return val_func_from_attr
@@ -242,10 +258,7 @@ def _time_edge_distance_factory(distance):
             if isinstance(val, dict):
                 return val.get(t, 1.0)
             if callable(val):
-                try:
-                    return val(t)
-                except TypeError:
-                    return val()
+                return _call_with_optional_time(val, t)
             return val if val is not None else 1.0
 
         return dist_func_from_attr
