@@ -771,6 +771,11 @@ def _chordless_cycle_search(F, B, path, length_bound):
 def recursive_simple_cycles(G):
     """Find simple cycles (elementary circuits) of a directed graph.
 
+    .. deprecated:: 3.8
+
+       recursive_simple_cycles is deprecated and will be removed in
+       NetworkX version 3.10. Use `simple_cycles` instead.
+
     A `simple cycle`, or `elementary circuit`, is a closed path where
     no node appears twice. Two elementary circuits are distinct if they
     are not cyclic permutations of each other.
