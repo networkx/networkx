@@ -1,3 +1,5 @@
+import math
+
 import pytest
 
 import networkx as nx
@@ -352,3 +354,44 @@ def test_equivalence_non_subset():
     assert nx.edge_betweenness_centrality(G) == nx.edge_betweenness_centrality_subset(
         G, sources=G.nodes(), targets=G.nodes(), normalized=True
     )
+
+
+def fat_diamond_chain(layers, width):
+    G = nx.Graph()
+    pole = 0
+    nxt = 1
+    poles = [0]
+    for _ in range(layers):
+        mids = range(nxt, nxt + width)
+        nxt += width
+        end = nxt
+        nxt += 1
+        for m in mids:
+            G.add_edge(pole, m, weight=1.0)
+            G.add_edge(m, end, weight=1.0)
+        pole = end
+        poles.append(end)
+    return G, poles
+
+
+@pytest.mark.parametrize("weight", [None, "weight"])
+def test_subset_betweenness_sigma_overflow(weight):
+    layers, width = 513, 4
+    G, poles = fat_diamond_chain(layers, width)
+    b = nx.betweenness_centrality_subset(
+        G, sources=[0], targets=[poles[-1]], normalized=False, weight=weight
+    )
+    assert all(math.isfinite(v) for v in b.values())
+    assert b[poles[1]] == pytest.approx(0.5)
+    assert b[1] == pytest.approx(0.5 / width)
+
+
+@pytest.mark.parametrize("weight", [None, "weight"])
+def test_edge_subset_betweenness_sigma_overflow(weight):
+    layers, width = 513, 4
+    G, poles = fat_diamond_chain(layers, width)
+    b = nx.edge_betweenness_centrality_subset(
+        G, sources=[0], targets=[poles[-1]], normalized=False, weight=weight
+    )
+    assert all(math.isfinite(v) for v in b.values())
+    assert b[(0, 1)] == pytest.approx(0.5 / width)

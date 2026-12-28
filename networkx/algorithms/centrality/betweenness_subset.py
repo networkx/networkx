@@ -221,11 +221,11 @@ def _accumulate_subset(betweenness, S, P, sigma, s, targets):
     while S:
         w = S.pop()
         if w in target_set:
-            coeff = (delta[w] + 1.0) / sigma[w]
+            coeff = delta[w] + 1.0
         else:
-            coeff = delta[w] / sigma[w]
+            coeff = delta[w]
         for v in P[w]:
-            delta[v] += sigma[v] * coeff
+            delta[v] += (sigma[v] / sigma[w]) * coeff
         if w != s:
             betweenness[w] += delta[w]
     return betweenness

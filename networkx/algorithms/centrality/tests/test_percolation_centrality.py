@@ -1,6 +1,13 @@
+import math
+
 import pytest
 
 import networkx as nx
+from networkx.algorithms.centrality.betweenness import (
+    _single_source_dijkstra_path_basic,
+    _single_source_shortest_path_basic,
+)
+from networkx.algorithms.centrality.percolation import _accumulate_percolation
 
 
 def example1a_G():
@@ -85,3 +92,35 @@ def test_converge_to_betweenness():
 def test_default_percolation():
     G = nx.erdos_renyi_graph(42, 0.42, seed=42)
     assert nx.percolation_centrality(G) == pytest.approx(nx.betweenness_centrality(G))
+
+
+class TestPercolationSigmaOverflow:
+    @pytest.mark.parametrize("weight", [None, "weight"])
+    def test_single_source_accumulation(self, weight):
+        layers, width = 513, 4
+        G = nx.Graph()
+        pole = 0
+        nxt = 1
+        poles = [0]
+        for _ in range(layers):
+            mids = range(nxt, nxt + width)
+            nxt += width
+            end = nxt
+            nxt += 1
+            for m in mids:
+                G.add_edge(pole, m, weight=1.0)
+                G.add_edge(m, end, weight=1.0)
+            pole = end
+            poles.append(end)
+
+        if weight is None:
+            S, P, sigma, _ = _single_source_shortest_path_basic(G, 0)
+        else:
+            S, P, sigma, _ = _single_source_dijkstra_path_basic(G, 0, weight)
+        states = dict.fromkeys(G, 1)
+        p = _accumulate_percolation(
+            dict.fromkeys(G, 0.0), S, P, sigma, 0, states, float(len(G))
+        )
+        assert all(math.isfinite(v) for v in p.values())
+        pole_dep = (layers - 1) * (width + 1)
+        assert p[poles[1]] == pytest.approx(pole_dep / (len(G) - 1))

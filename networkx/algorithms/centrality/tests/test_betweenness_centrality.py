@@ -3,6 +3,13 @@ import math
 import pytest
 
 import networkx as nx
+from networkx.algorithms.centrality.betweenness import (
+    _accumulate_basic,
+    _accumulate_edges,
+    _accumulate_endpoints,
+    _single_source_dijkstra_path_basic,
+    _single_source_shortest_path_basic,
+)
 
 
 def weighted_G():
@@ -934,3 +941,63 @@ class TestWeightedEdgeBetweennessCentrality:
         norm = len(G) * (len(G) - 1) / 2
         for n in sorted(G.edges(keys=True)):
             assert b[n] == pytest.approx(b_answer[n] / norm, abs=1e-7)
+
+
+def fat_diamond_chain(layers, width):
+    G = nx.Graph()
+    pole = 0
+    nxt = 1
+    poles = [0]
+    for _ in range(layers):
+        mids = range(nxt, nxt + width)
+        nxt += width
+        end = nxt
+        nxt += 1
+        for m in mids:
+            G.add_edge(pole, m, weight=1.0)
+            G.add_edge(m, end, weight=1.0)
+        pole = end
+        poles.append(end)
+    return G, poles
+
+
+class TestBetweennessSigmaOverflow:
+    layers = 513
+    width = 4
+
+    @pytest.mark.parametrize("weight", [None, "weight"])
+    @pytest.mark.parametrize("endpoints", [False, True])
+    def test_single_source_accumulation(self, weight, endpoints):
+        L, W = self.layers, self.width
+        G, poles = fat_diamond_chain(L, W)
+        if weight is None:
+            S, P, sigma, _ = _single_source_shortest_path_basic(G, 0)
+        else:
+            S, P, sigma, _ = _single_source_dijkstra_path_basic(G, 0, weight)
+        assert sigma[poles[-1]] > 2**1024
+
+        accumulate = _accumulate_endpoints if endpoints else _accumulate_basic
+        b, _ = accumulate(dict.fromkeys(G, 0.0), S, P, sigma, 0)
+        assert all(math.isfinite(v) for v in b.values())
+        pole_bc = (L - 1) * (W + 1)
+        mid_bc = (1 + (L - 1) * (W + 1)) / W
+        if endpoints:
+            assert b[0] == len(G) - 1
+            pole_bc += 1
+            mid_bc += 1
+        assert b[poles[1]] == pytest.approx(pole_bc)
+        assert b[1] == pytest.approx(mid_bc)
+
+    @pytest.mark.parametrize("weight", [None, "weight"])
+    def test_single_source_edge_accumulation(self, weight):
+        L, W = self.layers, self.width
+        G, _ = fat_diamond_chain(L, W)
+        if weight is None:
+            S, P, sigma, _ = _single_source_shortest_path_basic(G, 0)
+        else:
+            S, P, sigma, _ = _single_source_dijkstra_path_basic(G, 0, weight)
+        b = dict.fromkeys(G, 0.0)
+        b.update(dict.fromkeys(G.edges(), 0.0))
+        b = _accumulate_edges(b, S, P, sigma, 0)
+        assert all(math.isfinite(v) for v in b.values())
+        assert b[(0, 1)] == pytest.approx(1 + (1 + (L - 1) * (W + 1)) / W)

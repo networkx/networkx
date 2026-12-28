@@ -417,9 +417,9 @@ def _single_source_shortest_path_basic(G, s):
     P = {}
     for v in G:
         P[v] = []
-    sigma = dict.fromkeys(G, 0.0)  # sigma[v]=0 for v in G
+    sigma = dict.fromkeys(G, 0)  # sigma[v]=0 for v in G
     D = {}
-    sigma[s] = 1.0
+    sigma[s] = 1
     D[s] = 0
     Q = deque([s])
     while Q:  # use BFS to find shortest paths
@@ -444,9 +444,9 @@ def _single_source_dijkstra_path_basic(G, s, weight):
     P = {}
     for v in G:
         P[v] = []
-    sigma = dict.fromkeys(G, 0.0)  # sigma[v]=0 for v in G
+    sigma = dict.fromkeys(G, 0)  # sigma[v]=0 for v in G
     D = {}
-    sigma[s] = 1.0
+    sigma[s] = 1
     seen = {s: 0}
     c = count()
     Q = []  # use Q as heap with (distance,node id) tuples
@@ -466,7 +466,7 @@ def _single_source_dijkstra_path_basic(G, s, weight):
             if w not in D and (w not in seen or vw_dist < seen[w]):
                 seen[w] = vw_dist
                 heappush(Q, (vw_dist, next(c), v, w))
-                sigma[w] = 0.0
+                sigma[w] = 0
                 P[w] = [v]
             elif vw_dist == seen[w]:  # handle equal paths
                 sigma[w] += sigma[v]
@@ -478,9 +478,8 @@ def _accumulate_basic(betweenness, S, P, sigma, s):
     delta = dict.fromkeys(S, 0)
     while S:
         w = S.pop()
-        coeff = (1 + delta[w]) / sigma[w]
         for v in P[w]:
-            delta[v] += sigma[v] * coeff
+            delta[v] += (sigma[v] / sigma[w]) * (1 + delta[w])
         if w != s:
             betweenness[w] += delta[w]
     return betweenness, delta
@@ -491,9 +490,8 @@ def _accumulate_endpoints(betweenness, S, P, sigma, s):
     delta = dict.fromkeys(S, 0)
     while S:
         w = S.pop()
-        coeff = (1 + delta[w]) / sigma[w]
         for v in P[w]:
-            delta[v] += sigma[v] * coeff
+            delta[v] += (sigma[v] / sigma[w]) * (1 + delta[w])
         if w != s:
             betweenness[w] += delta[w] + 1
     return betweenness, delta
@@ -503,9 +501,8 @@ def _accumulate_edges(betweenness, S, P, sigma, s):
     delta = dict.fromkeys(S, 0)
     while S:
         w = S.pop()
-        coeff = (1 + delta[w]) / sigma[w]
         for v in P[w]:
-            c = sigma[v] * coeff
+            c = (sigma[v] / sigma[w]) * (1 + delta[w])
             if (v, w) not in betweenness:
                 betweenness[(w, v)] += c
             else:
