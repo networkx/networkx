@@ -264,3 +264,29 @@ class TestCore:
             nx.NetworkXNotImplemented, match="Input graph contains self loops"
         ):
             nx.onion_layers(G)
+
+
+def test_truss_number():
+    # Two triangles share an edge. Its initial support overstates its truss.
+    G = nx.Graph([(0, 1), (1, 2), (2, 0), (1, 3), (3, 0), (3, "leaf")])
+    G.add_node("isolated")
+    before = G.copy()
+    numbers = nx.truss_number(G)
+    assert numbers == {e: 2 if "leaf" in e else 3 for e in G.edges}
+    assert nx.utils.graphs_equal(G, before)
+
+
+@pytest.mark.parametrize(
+    "G", [nx.empty_graph(3), nx.complete_graph(5), nx.karate_club_graph()]
+)
+def test_truss_number_matches_k_truss(G):
+    numbers = nx.truss_number(G)
+    for k in range(2, max(numbers.values(), default=2) + 2):
+        expected = {frozenset(e) for e in nx.k_truss(G, k).edges}
+        assert {frozenset(e) for e, value in numbers.items() if value >= k} == expected
+
+
+@pytest.mark.parametrize("G", [nx.DiGraph(), nx.MultiGraph(), nx.Graph([(0, 0)])])
+def test_truss_number_unsupported(G):
+    with pytest.raises(nx.NetworkXNotImplemented):
+        nx.truss_number(G)
