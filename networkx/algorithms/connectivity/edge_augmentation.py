@@ -350,7 +350,7 @@ def partial_k_edge_augmentation(G, k, avail, weight=None):
     H.add_edges_from(
         (
             (u, v, {"weight": w, "generator": (u, v)})
-            for (u, v), w in zip(avail, avail_w)
+            for (u, v), w in zip(avail_uv, avail_w)
         )
     )
     k_edge_subgraphs = list(nx.k_edge_subgraphs(H, k=k))
