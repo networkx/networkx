@@ -263,7 +263,11 @@ def test_partial_k_edge_augmentation_avail_unpacking():
     # Weighted 3-tuple avail previously raised ValueError when unpacking into (u, v).
     aug_tuples = list(
         nx.k_edge_augmentation(
-            G, k=2, avail=[(1, 3, {"weight": 5}), (1, 4, {"weight": 10})], weight="weight", partial=True
+            G,
+            k=2,
+            avail=[(1, 3, {"weight": 5}), (1, 4, {"weight": 10})],
+            weight="weight",
+            partial=True,
         )
     )
     assert (1, 3) in aug_tuples or (3, 1) in aug_tuples
@@ -272,7 +276,9 @@ def test_partial_k_edge_augmentation_avail_unpacking():
     # Dict avail containing an edge already in G previously returned (1, 2)
     # because avail was unfiltered while avail_w was filtered.
     aug_dict = list(
-        nx.k_edge_augmentation(G, k=2, avail={(1, 2): 1, (1, 3): 5, (1, 4): 10}, partial=True)
+        nx.k_edge_augmentation(
+            G, k=2, avail={(1, 2): 1, (1, 3): 5, (1, 4): 10}, partial=True
+        )
     )
     assert not any(G.has_edge(u, v) for u, v in aug_dict)
     assert (1, 3) in aug_dict or (3, 1) in aug_dict
