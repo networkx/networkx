@@ -86,10 +86,151 @@ def wiener_index(G, weight=None):
     if not connected:
         return float("inf")
 
+    if (
+        not G.is_directed()
+        and not G.is_multigraph()
+        and (weight is None or isinstance(weight, str))
+    ):
+        n = G.number_of_nodes()
+        if n <= 1:
+            return 0.0
+        m = G.number_of_edges()
+        if m == n - 1:
+            res = _wiener_index_tree(G, n, weight)
+            if res is not None:
+                return res
+        elif n >= 4 and m <= 4 * n:
+            blocks = list(nx.biconnected_components(G))
+            if len(blocks) > 1:
+                res = _wiener_index_block_cut(G, blocks, n, weight)
+                if res is not None:
+                    return res
+
     spl = nx.shortest_path_length(G, weight=weight)
     total = sum(it.chain.from_iterable(nbrs.values() for node, nbrs in spl))
     # Need to account for double counting pairs of nodes in undirected graphs.
     return total if G.is_directed() else total / 2
+
+
+def _wiener_index_tree(G, n, weight):
+    """Exact O(V) Wiener index for a connected simple undirected tree.
+
+    Uses Wiener's edge-cut identity: W(T) = sum_{e=(u,v)} w(e) * s_e * (n - s_e),
+    where s_e is the size of one component of T \\ {e}. Returns None to fall back
+    to the general path if a None edge weight is encountered.
+    """
+    root = next(iter(G))
+    parent = {root: None}
+    order = [root]
+    adj = G._adj
+    for u in order:
+        pu = parent[u]
+        for v in adj[u]:
+            if v != pu:
+                parent[v] = u
+                order.append(v)
+
+    sub = dict.fromkeys(order, 1)
+    total = 0
+    if weight is None:
+        for u in reversed(order[1:]):
+            s = sub[u]
+            total += s * (n - s)
+            sub[parent[u]] += s
+    else:
+        for u in reversed(order[1:]):
+            p = parent[u]
+            w = adj[u][p].get(weight, 1)
+            if w is None:
+                return None
+            if w < 0:
+                raise ValueError("Contradictory paths found:", "negative weights?")
+            s = sub[u]
+            total += w * s * (n - s)
+            sub[p] += s
+    return float(total)
+
+
+def _wiener_index_block_cut(G, blocks, n, weight):
+    """Exact block-cut tree decomposition of the Wiener index.
+
+    Splits W(G) additively across biconnected components (blocks) B:
+    W(G) = sum_B W_{c_B}(B), where c_B(v) is the number of vertices in G whose
+    shortest paths to B enter at v. Bridges (|B| == 2) are evaluated in O(1)
+    via w(u, v) * s * (n - s); larger blocks run APSP only on G[B].
+    """
+    v_to_blocks = {v: [] for v in G}
+    for bi, b in enumerate(blocks):
+        for v in b:
+            v_to_blocks[v].append(bi)
+
+    # Iterative BFS on the bipartite vertex-block tree rooted at block 0.
+    block_parent = {0: None}
+    v_parent = {}
+    order = [(True, 0)]
+    for is_block, x in order:
+        if is_block:
+            pv = block_parent[x]
+            for v in blocks[x]:
+                if v != pv:
+                    v_parent[v] = x
+                    order.append((False, v))
+        else:
+            pb = v_parent[x]
+            for bi in v_to_blocks[x]:
+                if bi != pb:
+                    block_parent[bi] = x
+                    order.append((True, bi))
+
+    sub_v = dict.fromkeys(G, 1)
+    sub_b = [0] * len(blocks)
+    for is_block, x in reversed(order):
+        if is_block:
+            pv = block_parent[x]
+            if pv is not None:
+                sub_v[pv] += sub_b[x]
+        else:
+            sub_b[v_parent[x]] += sub_v[x]
+
+    bridge_total = 0
+    block_total = 0
+    adj = G._adj
+    for bi, b in enumerate(blocks):
+        pv = block_parent[bi]
+        if len(b) == 2:
+            u, v = b
+            s = sub_v[v] if u == pv else sub_v[u]
+            if weight is None:
+                bridge_total += s * (n - s)
+            else:
+                w = adj[u][v].get(weight, 1)
+                if w is None:
+                    return None
+                if w < 0:
+                    raise ValueError(
+                        "Contradictory paths found:", "negative weights?"
+                    )
+                bridge_total += w * s * (n - s)
+        else:
+            subG = G.subgraph(b).copy()
+            mult_map = {}
+            mult_extra = []
+            for v in b:
+                mv = n - sub_b[bi] if v == pv else sub_v[v]
+                mult_map[v] = mv
+                if mv > 1:
+                    mult_extra.append((v, mv - 1))
+            spl = nx.shortest_path_length(subG, weight=weight)
+            for u, dists in spl:
+                if len(dists) != len(b):
+                    # An edge inside B had weight=None, disconnecting subG.
+                    return None
+                s_dist = sum(dists.values())
+                for v, extra in mult_extra:
+                    s_dist += extra * dists[v]
+                block_total += mult_map[u] * s_dist
+
+    return bridge_total + block_total / 2
 
 
 @nx.utils.not_implemented_for("directed")

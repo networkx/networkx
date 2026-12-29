@@ -1,3 +1,5 @@
+import pytest
+
 import networkx as nx
 
 
@@ -155,3 +157,67 @@ def test_hyper_wiener_of_weighted_graph():
     G = nx.path_graph(3)
     G.edges[0, 1]["weight"] = 2
     assert nx.hyper_wiener_index(G, weight="weight") == 20.0
+
+
+def _wiener_reference(G, weight=None):
+    spl = nx.shortest_path_length(G, weight=weight)
+    total = sum(d for _, nbrs in spl for d in nbrs.values())
+    return total if G.is_directed() else total / 2
+
+
+def test_wiener_index_trees_and_block_cut():
+    # Unweighted and weighted trees (including missing weights and zero weights)
+    T = nx.random_labeled_tree(30, seed=42)
+    assert nx.wiener_index(T) == _wiener_reference(T)
+    for i, (u, v) in enumerate(T.edges()):
+        if i % 5 == 0:
+            T[u][v]["w"] = 0
+        elif i % 3 != 0:
+            T[u][v]["w"] = (i % 7) + 0.5
+    assert nx.wiener_index(T, weight="w") == pytest.approx(
+        _wiener_reference(T, weight="w"), rel=1e-12
+    )
+
+    # Block-cut decomposable graph: rings connected by bridges + pendant branches + self-loop
+    G = nx.barbell_graph(5, 3)
+    G.add_edges_from([(0, 100), (100, 101), (6, 200), (200, 200)])
+    assert nx.wiener_index(G) == _wiener_reference(G)
+    for i, (u, v) in enumerate(G.edges()):
+        if i % 4 != 0:
+            G[u][v]["w"] = (i % 5) + 1.25
+    assert nx.wiener_index(G, weight="w") == pytest.approx(
+        _wiener_reference(G, weight="w"), rel=1e-12
+    )
+
+
+def test_wiener_index_edge_cases():
+    # Singleton and empty
+    assert nx.wiener_index(nx.empty_graph(1)) == 0.0
+    with pytest.raises(nx.NetworkXPointlessConcept):
+        nx.wiener_index(nx.Graph())
+
+    # Negative weights on tree and bridge must raise ValueError (matching Dijkstra)
+    T_neg = nx.Graph([(0, 1, {"w": -1}), (1, 2, {"w": 2})])
+    with pytest.raises(ValueError):
+        nx.wiener_index(T_neg, weight="w")
+
+    B_neg = nx.barbell_graph(3, 1)
+    B_neg[2][3]["w"] = -2
+    with pytest.raises(ValueError):
+        nx.wiener_index(B_neg, weight="w")
+
+    # Edge with explicit weight=None must fall back cleanly to stock semantics
+    T_none = nx.Graph([(0, 1, {"w": None}), (1, 2, {"w": 2})])
+    assert nx.wiener_index(T_none, weight="w") == _wiener_reference(T_none, weight="w")
+
+    B_none = nx.barbell_graph(3, 1)
+    B_none[0][1]["w"] = None
+    assert nx.wiener_index(B_none, weight="w") == _wiener_reference(B_none, weight="w")
+
+    # Deep path (iterative traversal must not hit recursion limit)
+    n = 1500
+    assert nx.wiener_index(nx.path_graph(n)) == n * (n - 1) * (n + 1) / 6
+
+    # Multigraph fallback
+    M = nx.MultiGraph([(0, 1, {"w": 5}), (0, 1, {"w": 1}), (1, 2, {"w": 2})])
+    assert nx.wiener_index(M, weight="w") == _wiener_reference(M, weight="w")
