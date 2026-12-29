@@ -56,7 +56,7 @@ class TestEfficiency:
         For more information, see GitHub issue #2710.
         """
         assert nx.local_efficiency(self.G3) == 7 / 12
-    
+
     def test_empty_graph(self):
         G = nx.Graph()
         assert nx.global_efficiency(G) == 0
