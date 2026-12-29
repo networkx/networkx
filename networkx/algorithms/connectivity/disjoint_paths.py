@@ -216,6 +216,7 @@ def edge_disjoint_paths(
         if v == t:
             path.append(v)
             yield path
+            paths_found += 1
             continue
         u = v
         while u != t:

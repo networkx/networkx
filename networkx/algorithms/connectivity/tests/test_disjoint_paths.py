@@ -247,3 +247,24 @@ def test_invalid_auxiliary():
     with pytest.raises(nx.NetworkXError):
         G = nx.complete_graph(5)
         list(nx.node_disjoint_paths(G, 0, 3, auxiliary=G))
+
+
+def test_cutoff_with_direct_edge():
+    """Cutoff must count direct (s, t) edges when flow_func=preflow_push."""
+    G = nx.complete_graph(5)
+    assert (
+        len(
+            list(
+                nx.edge_disjoint_paths(G, 0, 1, flow_func=flow.preflow_push, cutoff=1)
+            )
+        )
+        == 1
+    )
+    assert (
+        len(
+            list(
+                nx.node_disjoint_paths(G, 0, 1, flow_func=flow.preflow_push, cutoff=1)
+            )
+        )
+        == 1
+    )
