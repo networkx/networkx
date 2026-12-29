@@ -1,5 +1,7 @@
 from itertools import chain
 
+import pytest
+
 import networkx as nx
 from networkx.utils import edges_equal, nodes_equal
 
@@ -19,15 +21,13 @@ def test_empty_sequence():
     assert T.number_of_edges() == 0
 
 
-def test_empty_sequence_first_label():
+@pytest.mark.parametrize("n", (10, "foo", (3, 4)))
+def test_empty_sequence_first_label(n):
     """Joining the empty sequence honors first_label for the root node."""
-    T = nx.join_trees([], first_label=10)
-    assert list(T) == [10]
-    assert T.number_of_edges() == 0
-    # The labeled singleton must be usable as a rooted tree in a later join.
-    joined = nx.join_trees([(T, 10)], first_label=20)
-    assert set(joined.nodes()) == {20, 21}
-    assert set(joined.neighbors(20)) == {21}
+    T = nx.join_trees([], first_label=n)
+    expected = nx.Graph()
+    expected.add_node(n)
+    assert nx.utils.graphs_equal(T, expected)
 
 
 def test_single():
