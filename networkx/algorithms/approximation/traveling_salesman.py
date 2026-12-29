@@ -158,25 +158,18 @@ def christofides(G, weight="weight", tree=None):
        the travelling salesman problem." No. RR-388. Carnegie-Mellon Univ
        Pittsburgh Pa Management Sciences Research Group, 1976.
     """
-    # Remove selfloops if necessary
-    loop_nodes = nx.nodes_with_selfloops(G)
-    try:
-        node = next(loop_nodes)
-    except StopIteration:
-        pass
-    else:
-        G = G.copy()
-        G.remove_edge(node, node)
-        G.remove_edges_from((n, n) for n in loop_nodes)
+    # Copy the graph, ignoring self-loops
+    L = G.copy()
+    L.remove_edges_from(nx.selfloop_edges(G))
+
     # Check that G is a complete graph
     N = len(G) - 1
-    # This check ignores selfloops which is what we want here.
-    if any(len(nbrdict) != N for n, nbrdict in G._adj.items()):
+    if any(len(nbrdict) != N for n, nbrdict in L._adj.items()):
         raise nx.NetworkXError("G must be a complete graph.")
 
     if tree is None:
         tree = nx.minimum_spanning_tree(G, weight=weight)
-    L = G.copy()
+
     L.remove_nodes_from([v for v, degree in tree.degree if not (degree % 2)])
     MG = nx.MultiGraph()
     MG.add_edges_from(tree.edges)
