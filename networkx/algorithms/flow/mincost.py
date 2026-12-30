@@ -49,7 +49,9 @@ def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight")
         returned by the function. The function must accept exactly three
         positional arguments: the two endpoints of an edge and the
         dictionary of edge attributes for that edge. The function must
-        return a number or None to indicate a hidden edge.
+        return a number or None to indicate a hidden edge. For a
+        multigraph, the function is called once for each parallel edge,
+        with the attribute dictionary of that edge.
 
     weight : string or function, optional (default='weight')
         The cost incurred by sending one unit of flow on an edge. If this
@@ -58,8 +60,9 @@ def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight")
         cost of the edge is assumed to be 0.
 
         If this is a function, the cost of an edge is the value returned
-        by the function. It is called as `capacity` is, and must return a
-        number or None to indicate a hidden edge.
+        by the function. The function must accept the same arguments as the
+        `capacity` function, and must return a number or None to indicate a
+        hidden edge.
 
     Returns
     -------
@@ -92,9 +95,12 @@ def min_cost_flow_cost(G, demand="demand", capacity="capacity", weight="weight")
     -----
     This algorithm is not guaranteed to work if edge weights or demands
     are floating point numbers (overflows and roundoff errors can
-    cause problems). As a workaround you can use integer numbers by
-    multiplying the relevant edge attributes by a convenient
-    constant factor (eg 100).
+    cause problems, and the algorithm may not terminate). As a workaround
+    you can use integer numbers by multiplying the relevant edge attributes
+    by a convenient constant factor (eg 100). `capacity` and `weight` can be
+    functions that do this without modifying G. If capacities are scaled,
+    the node demands must be scaled by the same factor, and must still sum
+    to 0.
 
     Examples
     --------
@@ -154,7 +160,9 @@ def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
         returned by the function. The function must accept exactly three
         positional arguments: the two endpoints of an edge and the
         dictionary of edge attributes for that edge. The function must
-        return a number or None to indicate a hidden edge.
+        return a number or None to indicate a hidden edge. For a
+        multigraph, the function is called once for each parallel edge,
+        with the attribute dictionary of that edge.
 
     weight : string or function, optional (default='weight')
         The cost incurred by sending one unit of flow on an edge. If this
@@ -163,8 +171,9 @@ def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
         cost of the edge is assumed to be 0.
 
         If this is a function, the cost of an edge is the value returned
-        by the function. It is called as `capacity` is, and must return a
-        number or None to indicate a hidden edge.
+        by the function. The function must accept the same arguments as the
+        `capacity` function, and must return a number or None to indicate a
+        hidden edge.
 
     Returns
     -------
@@ -198,9 +207,12 @@ def min_cost_flow(G, demand="demand", capacity="capacity", weight="weight"):
     -----
     This algorithm is not guaranteed to work if edge weights or demands
     are floating point numbers (overflows and roundoff errors can
-    cause problems). As a workaround you can use integer numbers by
-    multiplying the relevant edge attributes by a convenient
-    constant factor (eg 100).
+    cause problems, and the algorithm may not terminate). As a workaround
+    you can use integer numbers by multiplying the relevant edge attributes
+    by a convenient constant factor (eg 100). `capacity` and `weight` can be
+    functions that do this without modifying G. If capacities are scaled,
+    the node demands must be scaled by the same factor, and must still sum
+    to 0.
 
     Examples
     --------
@@ -335,8 +347,9 @@ def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
         cost of the edge is assumed to be 0.
 
         If this is a function, the cost of an edge is the value returned
-        by the function. It is called as `capacity` is, and must return a
-        number or None to indicate a hidden edge.
+        by the function. The function must accept the same arguments as the
+        `capacity` function, and must return a number or None to indicate a
+        hidden edge.
 
     Returns
     -------
@@ -365,9 +378,10 @@ def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
     -----
     This algorithm is not guaranteed to work if edge weights or demands
     are floating point numbers (overflows and roundoff errors can
-    cause problems). As a workaround you can use integer numbers by
-    multiplying the relevant edge attributes by a convenient
-    constant factor (eg 100).
+    cause problems, and the algorithm may not terminate). As a workaround
+    you can use integer numbers by multiplying the relevant edge attributes
+    by a convenient constant factor (eg 100). `capacity` and `weight` can be
+    functions that do this without modifying G, see the last example.
 
     Examples
     --------
@@ -401,6 +415,22 @@ def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
     ... )
     >>> mincostFlowValue == nx.maximum_flow_value(G, 1, 7)
     True
+
+    Floating point weights should be converted to integers, with the
+    precision needed for the problem. For 6 digits:
+
+    >>> G = nx.DiGraph()
+    >>> G.add_edge("s", "a", capacity=2, weight=0.1)
+    >>> G.add_edge("a", "t", capacity=2, weight=0.2)
+    >>> G.add_edge("s", "t", capacity=1, weight=0.7)
+    >>> precision = 10**6
+    >>> def int_weight(u, v, d):
+    ...     return round(precision * d["weight"])
+    >>> flow = nx.max_flow_min_cost(G, "s", "t", weight=int_weight)
+    >>> flow
+    {'s': {'a': 2, 't': 1}, 'a': {'t': 2}, 't': {}}
+    >>> nx.cost_of_flow(G, flow, weight=int_weight) / precision
+    1.3
 
     """
     capacity = _capacity_function(G, capacity)

@@ -366,8 +366,9 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
         cost of the edge is assumed to be 0.
 
         If this is a function, the cost of an edge is the value returned
-        by the function. It is called as `capacity` is, and must return a
-        number or None to indicate a hidden edge.
+        by the function. The function must accept the same arguments as the
+        `capacity` function, and must return a number or None to indicate a
+        hidden edge.
 
     Returns
     -------
@@ -400,9 +401,12 @@ def network_simplex(G, demand="demand", capacity="capacity", weight="weight"):
     -----
     This algorithm is not guaranteed to work if edge weights or demands
     are floating point numbers (overflows and roundoff errors can
-    cause problems). As a workaround you can use integer numbers by
-    multiplying the relevant edge attributes by a convenient
-    constant factor (eg 100).
+    cause problems, and the algorithm may not terminate). As a workaround
+    you can use integer numbers by multiplying the relevant edge attributes
+    by a convenient constant factor (eg 100). `capacity` and `weight` can be
+    functions that do this without modifying G. If capacities are scaled,
+    the node demands must be scaled by the same factor, and must still sum
+    to 0.
 
     See also
     --------
