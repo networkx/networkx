@@ -367,8 +367,6 @@ docs-build = { cmd = "make -C doc/ html", env = { DISPLAY = ":99" } }
 # TODO: convert to pypi-dependencies once pixi supports --no-deps
 # https://github.com/prefix-dev/pixi/issues/1417
 install-backend-stubs = """pip install --no-deps --pre \
-  --extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple \
-  nx-cugraph-cu11 \
   git+https://github.com/python-graphblas/graphblas-algorithms.git@main \
   git+https://github.com/networkx/nx-parallel.git@main \
   git+https://github.com/awslabs/nx-neptune.git@main"""

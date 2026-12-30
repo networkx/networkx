@@ -37,8 +37,6 @@ jobs:
             pip install --upgrade pip uv
             # Install trusted backends, but not their dependencies.
             # We only need to use the "networkx.backend_info" entry-point.
-            # This is the nightly wheel for nx-cugraph.
-            uv pip install nx-cugraph-cu11 --extra-index-url https://pypi.anaconda.org/rapidsai-wheels-nightly/simple --no-deps --pre
             # Development version of GraphBLAS backend
             uv pip install git+https://github.com/python-graphblas/graphblas-algorithms.git@main --no-deps
             # Development version of nx-parallel backend
