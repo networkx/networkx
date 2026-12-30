@@ -166,6 +166,38 @@ def test_none_hides_edge(solver, hide):
     assert flow == {"s": {"t": 1, "hidden": 0}, "hidden": {"t": 0}, "t": {}}
 
 
+@pytest.mark.parametrize("hide", ["capacity", "weight"])
+def test_max_flow_min_cost_none_hides_edge(hide):
+    # Without the hidden detour the maximum flow is 10, not 20.
+    def func(u, v, d):
+        if "hidden" in (u, v):
+            return None
+        return d["cap"] if hide == "capacity" else d["cost"]
+
+    kwargs = {"capacity": "cap", "weight": "cost"}
+    kwargs[hide] = func
+    flow = nx.max_flow_min_cost(_detour_graph(), "s", "t", **kwargs)
+    assert flow == {"s": {"t": 10, "hidden": 0}, "hidden": {"t": 0}, "t": {}}
+
+
+def _solve_max_flow_min_cost(G, capacity, weight):
+    return nx.max_flow_min_cost(G, "s", "t", capacity=capacity, weight=weight)
+
+
+@pytest.mark.parametrize("solver", MIN_COST_SOLVERS + [_solve_max_flow_min_cost])
+def test_weight_not_called_on_edges_hidden_by_capacity(solver):
+    G = _detour_graph()
+    del G["s"]["hidden"]["cost"]
+
+    def capacity(u, v, d):
+        return None if "hidden" in (u, v) else d["cap"]
+
+    def weight(u, v, d):
+        return d["cost"]  # KeyError on the edge without cost
+
+    solver(G, capacity=capacity, weight=weight)
+
+
 @pytest.mark.parametrize("solver", MIN_COST_SOLVERS)
 def test_none_hides_negative_selfloop(solver):
     G = _detour_graph()

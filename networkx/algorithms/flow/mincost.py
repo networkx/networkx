@@ -6,7 +6,7 @@ __all__ = ["min_cost_flow_cost", "min_cost_flow", "cost_of_flow", "max_flow_min_
 
 import networkx as nx
 
-from .utils import _cost_function
+from .utils import _capacity_function, _cost_function
 
 
 @nx._dispatchable(
@@ -403,7 +403,17 @@ def max_flow_min_cost(G, s, t, capacity="capacity", weight="weight"):
     True
 
     """
-    maxFlow = nx.maximum_flow_value(G, s, t, capacity=capacity)
+    capacity = _capacity_function(G, capacity)
+    weight = _cost_function(G, weight)
+
+    def visible_capacity(u, v, data):
+        """Capacity of an edge, or None if capacity or weight hide it."""
+        cap = capacity(u, v, data)
+        if cap is None or weight(u, v, data) is None:
+            return None
+        return cap
+
+    maxFlow = nx.maximum_flow_value(G, s, t, capacity=visible_capacity)
     H = nx.DiGraph(G)
     H.add_node(s, demand=-maxFlow)
     H.add_node(t, demand=maxFlow)
