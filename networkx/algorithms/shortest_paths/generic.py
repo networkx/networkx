@@ -40,7 +40,7 @@ def has_path(G, source, target):
 
 
 def _reverse_weighted_target_view(G, weight):
-    """Reverse directed graphs for target-only searches while preserving caller ``weight(u, v, data)`` order."""
+    """Reverse directed graphs while preserving caller ``weight(u, v, data)`` order."""
     if not G.is_directed():
         return G, weight
     if callable(weight):
