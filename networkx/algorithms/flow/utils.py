@@ -268,3 +268,44 @@ def _cost_function(G, weight):
     if callable(weight):
         return weight
     return lambda u, v, data: data.get(weight, 0)
+
+
+def _visible_edges(G, capacity, weight):
+    """Returns the edges and the self-loops of G that are not hidden.
+
+    Both are lists of ``(u, v, key, capacity, cost)`` tuples. The key is 0
+    if G is not a multigraph. An edge is hidden if either its capacity or
+    its cost is None.
+    """
+    capacity = _capacity_function(G, capacity)
+    weight = _cost_function(G, weight)
+    if G.is_multigraph():
+        all_edges = G.edges(keys=True, data=True)
+    else:
+        all_edges = ((u, v, 0, data) for u, v, data in G.edges(data=True))
+
+    edges = []
+    selfloops = []
+    for u, v, key, data in all_edges:
+        cap = capacity(u, v, data)
+        if cap is None:
+            continue
+        cost = weight(u, v, data)
+        if cost is None:
+            continue
+        if u == v:
+            selfloops.append((u, v, key, cap, cost))
+        else:
+            edges.append((u, v, key, cap, cost))
+    return edges, selfloops
+
+
+def _zero_flow_dict(G):
+    """Returns a flow dictionary with flow 0 on every edge of G."""
+    flow_dict = {}
+    for u, neighbors in G.adjacency():
+        if G.is_multigraph():
+            flow_dict[u] = {v: dict.fromkeys(keys, 0) for v, keys in neighbors.items()}
+        else:
+            flow_dict[u] = dict.fromkeys(neighbors, 0)
+    return flow_dict

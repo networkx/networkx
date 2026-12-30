@@ -285,11 +285,12 @@ def cost_of_flow(G, flowDict, weight="weight"):
     24
     """
     weight = _cost_function(G, weight)
-    return sum(
-        flowDict[u][v] * w
-        for u, v, d in G.edges(data=True)
-        if (w := weight(u, v, d)) is not None
-    )
+    costs = []
+    for u, v, data in G.edges(data=True):
+        cost = weight(u, v, data)
+        if cost is not None:
+            costs.append(flowDict[u][v] * cost)
+    return sum(costs)
 
 
 @nx._dispatchable(
