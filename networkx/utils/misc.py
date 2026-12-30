@@ -16,7 +16,7 @@ import random
 import warnings
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sized
-from itertools import chain, tee, zip_longest
+from itertools import zip_longest
 
 import networkx as nx
 
@@ -220,7 +220,9 @@ def pairwise(iterable, cyclic=False):
         An iterable from which to generate pairs.
 
     cyclic : bool, optional (default=False)
-        If `True`, a pair with the last and first items is included at the end.
+        If `True`, a pair with the last and first items is included at the end,
+        unless the iterable has at least two items and the first and last items
+        are already equal.
 
     Returns
     -------
@@ -238,12 +240,30 @@ def pairwise(iterable, cyclic=False):
 
     >>> list(nx.utils.pairwise([1, 2, 3, 4], cyclic=True))
     [(1, 2), (2, 3), (3, 4), (4, 1)]
+
+    >>> list(nx.utils.pairwise([1, 2, 3, 4, 1], cyclic=True))
+    [(1, 2), (2, 3), (3, 4), (4, 1)]
     """
     if not cyclic:
         return itertools.pairwise(iterable)
-    a, b = tee(iterable)
-    first = next(b, None)
-    return zip(a, chain(b, (first,)))
+
+    it = iter(iterable)
+
+    def _cyclic():
+        try:
+            first = next(it)
+        except StopIteration:
+            return
+        prev = first
+        has_more = False
+        for item in it:
+            has_more = True
+            yield prev, item
+            prev = item
+        if not has_more or prev != first:
+            yield prev, first
+
+    return _cyclic()
 
 
 def groups(many_to_one):

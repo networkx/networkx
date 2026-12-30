@@ -590,10 +590,10 @@ class TestGeneratorClassic:
 
         G = nx.wheel_graph("abcb")
         assert len(G) == 3
-        assert G.size() == 4
+        assert G.size() == 3
         G = nx.wheel_graph("abcb", nx.MultiGraph)
         assert len(G) == 3
-        assert G.size() == 6
+        assert G.size() == 5
 
     def test_non_int_integers_for_wheel_graph(self):
         np = pytest.importorskip("numpy")
