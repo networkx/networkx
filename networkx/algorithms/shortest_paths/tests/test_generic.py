@@ -516,3 +516,19 @@ class TestAverageShortestPathLengthNumpy:
             G, weight="weight", method="floyd-warshall-numpy"
         )
         np.testing.assert_almost_equal(ans, 4)
+
+
+@pytest.mark.parametrize("graph_cls", [nx.DiGraph, nx.MultiDiGraph])
+@pytest.mark.parametrize("method", ["dijkstra", "bellman-ford"])
+def test_target_only_callable_weight_preserves_edge_direction(graph_cls, method):
+    G = nx.complete_graph(["A", "B", "C"], create_using=graph_cls)
+
+    def cost(u, v, data):
+        return 3 if (u, v) == ("A", "C") else 1
+
+    assert nx.shortest_path(G, target="C", weight=cost, method=method)["A"] == [
+        "A",
+        "B",
+        "C",
+    ]
+    assert nx.shortest_path_length(G, target="C", weight=cost, method=method)["A"] == 2

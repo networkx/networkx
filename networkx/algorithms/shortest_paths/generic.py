@@ -39,6 +39,15 @@ def has_path(G, source, target):
     return True
 
 
+def _reverse_weighted_target_view(G, weight):
+    """Reverse directed graphs for target-only searches while preserving caller ``weight(u, v, data)`` order."""
+    if not G.is_directed():
+        return G, weight
+    if callable(weight):
+        return G.reverse(copy=False), lambda u, v, d: weight(v, u, d)
+    return G.reverse(copy=False), weight
+
+
 @nx._dispatchable(edge_attrs="weight")
 def shortest_path(G, source=None, target=None, weight=None, method="dijkstra"):
     """Compute shortest paths in the graph.
@@ -147,8 +156,7 @@ def shortest_path(G, source=None, target=None, weight=None, method="dijkstra"):
                 paths = nx.all_pairs_bellman_ford_path(G, weight=weight)
         else:
             # Find paths from all nodes co-accessible to the target.
-            if G.is_directed():
-                G = G.reverse(copy=False)
+            G, weight = _reverse_weighted_target_view(G, weight)
             if method == "unweighted":
                 paths = nx.single_source_shortest_path(G, target)
             elif method == "dijkstra":
@@ -288,8 +296,7 @@ def shortest_path_length(G, source=None, target=None, weight=None, method="dijks
                 paths = nx.all_pairs_bellman_ford_path_length(G, weight=weight)
         else:
             # Find paths from all nodes co-accessible to the target.
-            if G.is_directed():
-                G = G.reverse(copy=False)
+            G, weight = _reverse_weighted_target_view(G, weight)
             if method == "unweighted":
                 path_length = nx.single_source_shortest_path_length
                 paths = path_length(G, target)
