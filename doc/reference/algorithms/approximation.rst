@@ -96,7 +96,6 @@ Steiner Tree
 .. autosummary::
    :toctree: generated/
 
-   metric_closure
    steiner_tree
 
 
