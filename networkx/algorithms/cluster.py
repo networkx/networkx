@@ -1,7 +1,7 @@
 """Algorithms to characterize the number of triangles in a graph."""
 
 from collections import Counter
-from functools import cache
+from functools import lru_cache
 from itertools import chain
 from math import cbrt
 
@@ -193,7 +193,9 @@ def _directed_triangles_and_degree_iter(G, nodes=None):
 
 
 @not_implemented_for("multigraph")
-def _directed_weighted_triangles_and_degree_iter(G, nodes=None, weight="weight"):
+def _directed_weighted_triangles_and_degree_iter(
+    G, nodes=None, weight="weight", *, cache=True
+):
     """Return an iterator of
     (node, total_degree, reciprocal_degree, directed_weighted_triangles).
 
@@ -213,22 +215,40 @@ def _directed_weighted_triangles_and_degree_iter(G, nodes=None, weight="weight")
     # is a triangle. Defer the error until then.
     scale = max_weight if max_weight != 0 else 1
 
-    @cache
-    def sym_weights(u):
-        """Return ``S[u]`` as a dict keyed by predecessors and successors of `u`."""
-        S_u = {v: cbrt(d.get(weight, 1) / scale) for v, d in G._succ[u].items()}
-        for v, d in G._pred[u].items():
-            S_u[v] = S_u.get(v, 0) + cbrt(d.get(weight, 1) / scale)
+    # For a single node, each neighbor is visited once so there is nothing to reuse
+    if nodes is not None and nodes in G:
+        cache = False
+
+    def sym_weights(u, nbrs=None):
+        """Return ``S[u]`` as a dict keyed by predecessors and successors of `u`.
+
+        If `nbrs` is given, only include the keys that are also in `nbrs`.
+        """
+        succs, preds = G._succ[u], G._pred[u]
+        out_nbrs = succs if nbrs is None else succs.keys() & nbrs
+        in_nbrs = preds if nbrs is None else preds.keys() & nbrs
+        S_u = {v: cbrt(succs[v].get(weight, 1) / scale) for v in out_nbrs}
+        for v in in_nbrs:
+            S_u[v] = S_u.get(v, 0) + cbrt(preds[v].get(weight, 1) / scale)
         S_u.pop(u, None)  # ignore self-loops
         return S_u
+
+    if cache:
+        # The cache is local to this call, so it is freed when the iterator is
+        sym_weights = lru_cache(maxsize=None)(sym_weights)
 
     for i in G.nbunch_iter(nodes):
         S_i = sym_weights(i)
 
         directed_triangles = 0.0
         for j, S_ij in S_i.items():
-            S_j = sym_weights(j)
-            common_nbrs = S_i.keys() & S_j.keys()
+            if cache:
+                S_j = sym_weights(j)
+                common_nbrs = S_i.keys() & S_j.keys()
+            else:
+                # Only compute the weights of edges in triangles
+                S_j = sym_weights(j, S_i.keys())
+                common_nbrs = S_j.keys()
             if common_nbrs and max_weight == 0:
                 raise ZeroDivisionError("maximum edge weight is zero")
             directed_triangles += S_ij * sum(S_i[k] * S_j[k] for k in common_nbrs)
@@ -307,7 +327,7 @@ def all_triangles(G, nbunch=None):
 
 
 @nx._dispatchable(edge_attrs="weight")
-def average_clustering(G, nodes=None, weight=None, count_zeros=True):
+def average_clustering(G, nodes=None, weight=None, count_zeros=True, **kwargs):
     r"""Compute the average clustering coefficient for the graph G.
 
     The clustering coefficient for the graph is the average,
@@ -331,6 +351,12 @@ def average_clustering(G, nodes=None, weight=None, count_zeros=True):
 
     count_zeros : bool
        If False include only the nodes with nonzero clustering in the average.
+
+    cache : bool, optional (default=True)
+       Whether to store intermediate edge weights for reuse during the computation.
+       Using ``cache=False`` is usually slower but uses less memory. This only affects
+       directed graphs when `weight` is not None and `nodes` is not a single node.
+       This must be passed by keyword.
 
     Returns
     -------
@@ -360,14 +386,17 @@ def average_clustering(G, nodes=None, weight=None, count_zeros=True):
        nodes and leafs on clustering measures for small-world networks.
        https://arxiv.org/abs/0802.2512
     """
-    c = clustering(G, nodes, weight=weight).values()
+    if "cache" in kwargs:
+        # Don't dispatch `clustering` to a backend that may not support `cache`
+        kwargs["backend"] = "networkx"
+    c = clustering(G, nodes, weight=weight, **kwargs).values()
     if not count_zeros:
         c = [v for v in c if abs(v) > 0]
     return sum(c) / len(c)
 
 
 @nx._dispatchable(edge_attrs="weight")
-def clustering(G, nodes=None, weight=None):
+def clustering(G, nodes=None, weight=None, **kwargs):
     r"""Compute the clustering coefficient for nodes.
 
     For unweighted graphs, the clustering of a node :math:`u`
@@ -423,6 +452,12 @@ def clustering(G, nodes=None, weight=None):
        The edge attribute that holds the numerical value used as a weight.
        If None, then each edge has weight 1.
 
+    cache : bool, optional (default=True)
+       Whether to store intermediate edge weights for reuse during the computation.
+       Using ``cache=False`` is usually slower but uses less memory. This only affects
+       directed graphs when `weight` is not None and `nodes` is not a single node.
+       This must be passed by keyword.
+
     Returns
     -------
     out : float, or dictionary
@@ -454,9 +489,18 @@ def clustering(G, nodes=None, weight=None):
     .. [4] Clustering in complex directed networks by G. Fagiolo,
        Physical Review E, 76(2), 026107 (2007).
     """
+    # `cache` is not in the signature because defaults are always passed to backends,
+    # which would then fail if they don't have this argument.
+    cache = kwargs.pop("cache", True)
+    if kwargs:
+        raise TypeError(
+            f"clustering() got an unexpected keyword argument {next(iter(kwargs))!r}"
+        )
     if G.is_directed():
         if weight is not None:
-            td_iter = _directed_weighted_triangles_and_degree_iter(G, nodes, weight)
+            td_iter = _directed_weighted_triangles_and_degree_iter(
+                G, nodes, weight, cache=cache
+            )
             clusterc = {
                 v: 0 if t == 0 else t / ((dt * (dt - 1) - 2 * db) * 2)
                 for v, dt, db, t in td_iter
