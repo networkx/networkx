@@ -1321,6 +1321,7 @@ class DiGraph(Graph):
         graph_class = self.to_undirected_class()
         if as_view is True:
             if reciprocal is True:
+
                 def filter_edge(u, v):
                     return self.has_edge(u, v) and self.has_edge(v, u)
 

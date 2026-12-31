@@ -23,7 +23,6 @@ def test_to_undirected_reciprocal_as_view_filters_nonreciprocal_edges():
         pass
     else:
         actual = {
-            (*tuple(sorted((u, v))), key)
-            for u, v, key in multi_view.edges(keys=True)
+            (*tuple(sorted((u, v))), key) for u, v, key in multi_view.edges(keys=True)
         }
         assert actual == {(0, 1, 0)}
