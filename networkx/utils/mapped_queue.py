@@ -208,6 +208,8 @@ class MappedQueue:
         """Replace an element in the queue with a new one."""
         if priority is not None:
             new = _HeapElement(priority, new)
+        if new != elt and new in self.position:
+            raise ValueError(f"Element {new!r} is already in the queue")
         # Replace
         pos = self.position[elt]
         self.heap[pos] = new
