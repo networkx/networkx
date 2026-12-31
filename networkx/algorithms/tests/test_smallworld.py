@@ -75,9 +75,12 @@ def test_graph_no_edges(f):
     with pytest.raises(nx.NetworkXError, match="Graph has fewer that 2 edges"):
         f(G)
 
+
 def test_lattice_reference_does_not_lengthen_ties():
     n = 60
-    distance = lambda u, v: min(abs(u - v), n - abs(u - v))
+
+    def distance(u, v):
+        return min(abs(u - v), n - abs(u - v))
 
     class LoggedGraph(nx.Graph):
         log = []
