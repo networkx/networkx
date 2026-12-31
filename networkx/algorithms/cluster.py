@@ -1,7 +1,9 @@
 """Algorithms to characterize the number of triangles in a graph."""
 
 from collections import Counter
+from functools import cache
 from itertools import chain
+from math import cbrt
 
 import networkx as nx
 from networkx.utils import not_implemented_for
@@ -200,58 +202,42 @@ def _directed_weighted_triangles_and_degree_iter(G, nodes=None, weight="weight")
     directed triangles so does not count triangles twice.
 
     """
-    import numpy as np
-
+    # The cube root of a product is the product of the cube roots. So, summing over
+    # both directions of all three edges gives ``S[i][j] * S[j][k] * S[k][i]`` with
+    # ``S[u][v] = cbrt(w_uv) + cbrt(w_vu)``. See Eq. (10) in Fagiolo (2007).
     if weight is None or G.number_of_edges() == 0:
         max_weight = 1
     else:
         max_weight = max(d.get(weight, 1) for u, v, d in G.edges(data=True))
+    # Weights can't be normalized if the max is 0, but that only matters if there
+    # is a triangle. Defer the error until then.
+    scale = max_weight if max_weight != 0 else 1
 
-    nodes_nbrs = ((n, G._pred[n], G._succ[n]) for n in G.nbunch_iter(nodes))
+    @cache
+    def sym_weights(u):
+        """Return ``S[u]`` as a dict keyed by predecessors and successors of `u`."""
+        S_u = {v: cbrt(d.get(weight, 1) / scale) for v, d in G._succ[u].items()}
+        for v, d in G._pred[u].items():
+            S_u[v] = S_u.get(v, 0) + cbrt(d.get(weight, 1) / scale)
+        S_u.pop(u, None)  # ignore self-loops
+        return S_u
 
-    def wt(u, v):
-        return G[u][v].get(weight, 1) / max_weight
+    for i in G.nbunch_iter(nodes):
+        S_i = sym_weights(i)
 
-    for i, preds, succs in nodes_nbrs:
-        ipreds = set(preds) - {i}
-        isuccs = set(succs) - {i}
+        directed_triangles = 0.0
+        for j, S_ij in S_i.items():
+            S_j = sym_weights(j)
+            common_nbrs = S_i.keys() & S_j.keys()
+            if common_nbrs and max_weight == 0:
+                raise ZeroDivisionError("maximum edge weight is zero")
+            directed_triangles += S_ij * sum(S_i[k] * S_j[k] for k in common_nbrs)
 
-        directed_triangles = 0
-        for j in ipreds:
-            jpreds = set(G._pred[j]) - {j}
-            jsuccs = set(G._succ[j]) - {j}
-            directed_triangles += np.cbrt(
-                [(wt(j, i) * wt(k, i) * wt(k, j)) for k in ipreds & jpreds]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(j, i) * wt(k, i) * wt(j, k)) for k in ipreds & jsuccs]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(j, i) * wt(i, k) * wt(k, j)) for k in isuccs & jpreds]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(j, i) * wt(i, k) * wt(j, k)) for k in isuccs & jsuccs]
-            ).sum()
-
-        for j in isuccs:
-            jpreds = set(G._pred[j]) - {j}
-            jsuccs = set(G._succ[j]) - {j}
-            directed_triangles += np.cbrt(
-                [(wt(i, j) * wt(k, i) * wt(k, j)) for k in ipreds & jpreds]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(i, j) * wt(k, i) * wt(j, k)) for k in ipreds & jsuccs]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(i, j) * wt(i, k) * wt(k, j)) for k in isuccs & jpreds]
-            ).sum()
-            directed_triangles += np.cbrt(
-                [(wt(i, j) * wt(i, k) * wt(j, k)) for k in isuccs & jsuccs]
-            ).sum()
-
-        dtotal = len(ipreds) + len(isuccs)
-        dbidirectional = len(ipreds & isuccs)
-        yield (i, dtotal, dbidirectional, float(directed_triangles))
+        preds, succs = G._pred[i].keys(), G._succ[i].keys()
+        has_selfloop = i in succs
+        dtotal = len(preds) + len(succs) - 2 * has_selfloop
+        dbidirectional = len(preds & succs) - has_selfloop
+        yield (i, dtotal, dbidirectional, directed_triangles)
 
 
 @not_implemented_for("directed")

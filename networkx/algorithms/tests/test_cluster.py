@@ -1,3 +1,7 @@
+import itertools
+import math
+import random
+
 import pytest
 
 import networkx as nx
@@ -236,11 +240,6 @@ class TestDirectedClustering:
 
 
 class TestDirectedWeightedClustering:
-    @classmethod
-    def setup_class(cls):
-        global np
-        np = pytest.importorskip("numpy")
-
     def test_clustering(self):
         G = nx.DiGraph()
         assert list(nx.clustering(G, weight="weight").values()) == []
@@ -304,8 +303,74 @@ class TestDirectedWeightedClustering:
         G.add_edge(0, 4, weight=2)
         assert nx.clustering(G)[0] == 1 / 6
         # Relaxed comparisons to allow graphblas-algorithms to pass tests
-        np.testing.assert_allclose(nx.clustering(G, weight="weight")[0], 1 / 12)
-        np.testing.assert_allclose(nx.clustering(G, 0, weight="weight"), 1 / 12)
+        assert nx.clustering(G, weight="weight")[0] == pytest.approx(1 / 12)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 12)
+
+    @staticmethod
+    def _clustering_from_definition(G, i):
+        """Sum over all ordered pairs of nbrs and edge directions, Fagiolo (2007)."""
+        max_weight = max(d.get("weight", 1) for *_, d in G.edges(data=True))
+
+        def intensities(u, v):
+            return [
+                math.cbrt(G.edges[e].get("weight", 1) / max_weight)
+                for e in [(u, v), (v, u)]
+                if e in G.edges
+            ]
+
+        triangles = sum(
+            a * b * c
+            for j, k in itertools.permutations(set(G) - {i}, 2)
+            for a in intensities(i, j)
+            for b in intensities(j, k)
+            for c in intensities(k, i)
+        )
+        preds, succs = set(G.pred[i]) - {i}, set(G.succ[i]) - {i}
+        d_tot = len(preds) + len(succs)
+        possible = 2 * (d_tot * (d_tot - 1) - 2 * len(preds & succs))
+        return triangles / possible if possible else 0
+
+    @pytest.mark.parametrize("selfloops", [True, False])
+    @pytest.mark.parametrize(
+        "weights",
+        [[0.5, 1, 2, 5], [-3, -1, 2, 4], [-3, -2, -1], [0, 0, 1, 2], [None, 0.5, 3]],
+        ids=["positive", "signed", "negative", "zeros", "missing"],
+    )
+    def test_matches_definition(self, weights, selfloops):
+        rng = random.Random(42)
+        G = nx.gnp_random_graph(10, 0.5, seed=42, directed=True)
+        if selfloops:
+            G.add_edges_from([(0, 0), (3, 3)])
+        for *_, d in G.edges(data=True):
+            if (w := rng.choice(weights)) is not None:
+                d["weight"] = w
+        expected = {n: self._clustering_from_definition(G, n) for n in G}
+        assert any(expected.values())
+
+        assert nx.clustering(G, weight="weight") == pytest.approx(expected)
+        subset = [7, 0, 3]
+        result = nx.clustering(G, subset, weight="weight")
+        assert result == pytest.approx({n: expected[n] for n in subset})
+        assert nx.clustering(G, 3, weight="weight") == pytest.approx(expected[3])
+
+    def test_selfloop_weight_affects_normalization(self):
+        G = nx.cycle_graph(3, create_using=nx.DiGraph)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 2)
+        G.add_edge(0, 0, weight=8)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 16)
+
+    def test_no_edges(self):
+        G = nx.empty_graph(3, create_using=nx.DiGraph)
+        assert nx.clustering(G, weight="weight") == {0: 0, 1: 0, 2: 0}
+
+    def test_max_weight_zero(self):
+        # Without triangles the weights never need to be normalized
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 0), (1, 2, -1)])
+        assert nx.clustering(G, weight="weight") == {0: 0, 1: 0, 2: 0}
+        G.add_edge(2, 0, weight=0)
+        with pytest.raises(ZeroDivisionError):
+            nx.clustering(G, weight="weight")
 
 
 class TestWeightedClustering:
