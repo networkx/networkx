@@ -74,3 +74,33 @@ def test_graph_no_edges(f):
     G.add_nodes_from([0, 1, 2, 3])
     with pytest.raises(nx.NetworkXError, match="Graph has fewer that 2 edges"):
         f(G)
+
+
+@pytest.mark.parametrize("connectivity", (True, False))
+def test_lattice_reference_no_lengthening_swaps(connectivity):
+    """Swaps that increase total ring distance must not be accepted."""
+    # On this ring lattice, every edge has ring distance <= 2 and every
+    # non-edge has ring distance >= 3, so every valid double-edge swap
+    # strictly increases total distance to the diagonal.
+    lattice = nx.watts_strogatz_graph(8, 4, 0)
+    Gl = lattice_reference(lattice, connectivity=connectivity, seed=rng)
+    assert nx.utils.edges_equal(Gl.edges, lattice.edges)
+
+    lattice_str = nx.relabel_nodes(lattice, str)
+    Gl_str = lattice_reference(lattice_str, connectivity=connectivity, seed=rng)
+    assert nx.utils.edges_equal(Gl_str.edges, lattice_str.edges)
+
+
+@pytest.mark.parametrize("connectivity", (True, False))
+def test_lattice_reference_accepts_shortening_swap(connectivity):
+    """A shortening swap must be accepted even if the alternate pairing is longer."""
+    # The only valid double-edge swap replaces (0, 2) and (3, 5) (distance 2 + 2)
+    # with (0, 5) and (2, 3) (distance 1 + 1), while the unperformed pairing
+    # (0, 3) and (2, 5) has distance 3 + 3.
+    G = nx.complete_graph(6)
+    G.remove_edges_from([(0, 5), (2, 3), (2, 5)])
+    expected = nx.complete_graph(6)
+    expected.remove_edges_from([(0, 2), (3, 5), (2, 5)])
+
+    Gl = lattice_reference(G, niter=5, connectivity=connectivity, seed=rng)
+    assert nx.utils.edges_equal(Gl.edges, expected.edges)
