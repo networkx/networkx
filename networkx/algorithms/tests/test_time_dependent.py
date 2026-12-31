@@ -208,7 +208,7 @@ class TestCdIndex:
             2: {"time": datetime(1993, 1, 1)},
             3: {"time": datetime(1993, 1, 1)},
             4: {"time": datetime(1995, 1, 1)},
-            5: {"time": datetime(2005, 1, 1)},
+            5: {"time": datetime(1997, 1, 1)},
             6: {"time": datetime(2010, 1, 1)},
             7: {"time": datetime(2001, 1, 1)},
             8: {"time": datetime(2020, 1, 1)},
@@ -271,7 +271,7 @@ class TestCdIndex:
             2: {"time": datetime(1993, 1, 1)},
             3: {"time": datetime(1993, 1, 1)},
             4: {"time": datetime(1995, 1, 1)},
-            5: {"time": datetime(2005, 1, 1)},
+            5: {"time": datetime(1997, 1, 1)},
             6: {"time": datetime(2010, 1, 1)},
             7: {"time": datetime(2001, 1, 1)},
             8: {"time": datetime(2020, 1, 1)},
@@ -429,3 +429,43 @@ class TestCdIndex:
         nx.set_node_attributes(G, node_attrs)
 
         assert nx.cd_index(G, 5, time_delta=_delta) == 1
+
+    def test_denominator_filters_out_of_window_citations(self):
+        G = nx.DiGraph()
+        G.add_nodes_from(
+            [
+                ("prior", {"time": 2019}),
+                ("focal", {"time": 2020}),
+                ("early", {"time": 2021}),
+                ("late", {"time": 2030}),
+                ("earlier", {"time": 2019}),
+                ("same_year", {"time": 2020}),
+            ]
+        )
+        G.add_edges_from([("focal", "prior"), ("early", "focal")])
+        assert nx.cd_index(G, "focal", 3) == 1.0
+
+        # Citations to focal's references after target_date or at/before focal time
+        # must not enter the denominator.
+        G.add_edges_from(
+            [
+                ("late", "prior"),
+                ("earlier", "prior"),
+                ("same_year", "prior"),
+                ("same_year", "focal"),
+            ]
+        )
+        assert nx.cd_index(G, "focal", 3) == 1.0
+
+    def test_out_of_window_successor_predecessor_only_raises(self):
+        G = nx.DiGraph()
+        G.add_nodes_from(
+            [
+                ("prior", {"time": 2019}),
+                ("focal", {"time": 2020}),
+                ("late", {"time": 2030}),
+            ]
+        )
+        G.add_edges_from([("focal", "prior"), ("late", "prior")])
+        with pytest.raises(nx.NetworkXError, match="The cd index cannot be defined."):
+            nx.cd_index(G, "focal", 3)
