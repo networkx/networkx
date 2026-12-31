@@ -1320,6 +1320,14 @@ class DiGraph(Graph):
         """
         graph_class = self.to_undirected_class()
         if as_view is True:
+            if reciprocal is True:
+                def filter_edge(u, v):
+                    return self.has_edge(u, v) and self.has_edge(v, u)
+
+                return nx.subgraph_view(
+                    nx.graphviews.generic_graph_view(self, graph_class),
+                    filter_edge=filter_edge,
+                )
             return nx.graphviews.generic_graph_view(self, graph_class)
         # deepcopy when not a view
         G = graph_class()
