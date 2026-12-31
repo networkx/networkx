@@ -237,11 +237,9 @@ def _accumulate_edges_subset(betweenness, S, P, sigma, s, targets):
     target_set = set(targets)
     while S:
         w = S.pop()
+        coeff = (delta[w] + (1.0 if w in target_set else 0.0)) / sigma[w]
         for v in P[w]:
-            if w in target_set:
-                c = (sigma[v] / sigma[w]) * (1.0 + delta[w])
-            else:
-                c = delta[w] / len(P[w])
+            c = sigma[v] * coeff
             if (v, w) not in betweenness:
                 betweenness[(w, v)] += c
             else:
