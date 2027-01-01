@@ -398,18 +398,15 @@ def _node_community_map(partition):
 
 @nx._dispatchable
 def intra_community_edges(G, partition):
-    """Returns the number of intra-community edges for a partition of `G`.
+    """Return the number of edges within communities.
+
+    Parallel edges and self-loops are counted individually.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    The "intra-community edges" are those edges joining a pair of nodes
-    in the same block of the partition.
-
+        Disjoint sets whose union is the node set of `G`.
     """
     node_community = _node_community_map(partition)
     return sum(1 for u, v in G.edges() if node_community[u] == node_community[v])
@@ -417,20 +414,15 @@ def intra_community_edges(G, partition):
 
 @nx._dispatchable
 def inter_community_edges(G, partition):
-    """Returns the number of inter-community edges for a partition of `G`.
-    according to the given
-    partition of the nodes of `G`.
+    """Return the number of adjacent node pairs in different communities.
+
+    Parallel edges count once per pair. Pairs are ordered for directed graphs.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    The *inter-community edges* are those edges joining a pair of nodes
-    in different blocks of the partition.
-
+        Disjoint sets whose union is the node set of `G`.
     """
     node_community = _node_community_map(partition)
     count = sum(
@@ -441,21 +433,15 @@ def inter_community_edges(G, partition):
 
 @nx._dispatchable
 def inter_community_non_edges(G, partition):
-    """Returns the number of inter-community non-edges according to the
-    given partition of the nodes of `G`.
+    """Return the number of nonadjacent node pairs in different communities.
+
+    Pairs are ordered for directed graphs.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    A *non-edge* is a pair of nodes (undirected if `G` is undirected)
-    that are not adjacent in `G`. The *inter-community non-edges* are
-    those non-edges on a pair of nodes in different blocks of the
-    partition.
-
+        Disjoint sets whose union is the node set of `G`.
     """
     return inter_community_edges(nx.complement(G), partition)
 
