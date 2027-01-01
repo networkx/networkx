@@ -72,8 +72,12 @@ Make sure to review ``networkx/conftest.py`` after removing deprecated code.
 Version 3.8
 ~~~~~~~~~~~
 * Remove ``maybe_regular_expander`` from ``networkx.generators.expanders``.
-* In ``algorithms/approximation/steinertree.py`` remove ``metric_closure`` and related tests.
 
 Version 3.9
 ~~~~~~~~~~~
 * Remove ``bfs_predecessors`` from ``networkx.algorithms.traversal.breadth_first_searcph``.
+* Remove the ``p2g`` module from ``networkx.readwrite``.
+
+Version 3.10
+~~~~~~~~~~~~
+* Remove ``recursive_simple_cycles`` from ``networkx.algorithms.cycles``.

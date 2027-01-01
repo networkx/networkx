@@ -959,9 +959,9 @@ class PlanarEmbedding(nx.DiGraph):
 
         Parameters
         ----------
-        nodes : iterable container
-            A container of nodes (list, dict, set, etc.).  If a node
-            in the container is not in the graph it is silently ignored.
+        nodes : iterable
+            An iterable of nodes (list, dict, set, etc.).  If a node
+            in the iterable is not in the graph it is silently ignored.
 
         See Also
         --------
@@ -1023,7 +1023,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        cw, ccw: node
+        cw, ccw : node
             End node of reference edge.
             Omit or pass `None` if adding the first out-half-edge of `start_node`.
 
@@ -1151,7 +1151,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        reference_neighbor: node
+        reference_neighbor : node
             End node of reference edge.
 
         Raises
@@ -1180,7 +1180,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of inserted edge.
         end_node : node
             End node of inserted edge.
-        reference_neighbor: node
+        reference_neighbor : node
             End node of reference edge.
 
         Raises
@@ -1242,8 +1242,8 @@ class PlanarEmbedding(nx.DiGraph):
 
         Parameters
         ----------
-        ebunch: list or container of edge tuples
-            Each pair of half-edges between the nodes given in the tuples
+        ebunch : iterable of edge tuples
+            Each pair of half-edges between the nodes given in the iterable
             will be removed from the graph. The nodes can be passed as:
 
                 - 2-tuples (u, v) half-edges (u, v) and (v, u).
@@ -1353,7 +1353,7 @@ class PlanarEmbedding(nx.DiGraph):
             Start node of half-edge.
         w : node
             End node of half-edge.
-        mark_half_edges: set, optional
+        mark_half_edges : set, optional
             Set to which all encountered half-edges are added.
 
         Returns

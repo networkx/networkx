@@ -60,7 +60,7 @@ def graph_edit_distance(
 
     Parameters
     ----------
-    G1, G2: graphs
+    G1, G2 : graphs
         The two graphs G1 and G2 must be of the same type.
 
     node_match : callable
@@ -229,7 +229,7 @@ def optimal_edit_paths(
 
     Parameters
     ----------
-    G1, G2: graphs
+    G1, G2 : graphs
         The two graphs G1 and G2 must be of the same type.
 
     node_match : callable
@@ -407,7 +407,7 @@ def optimize_graph_edit_distance(
 
     Parameters
     ----------
-    G1, G2: graphs
+    G1, G2 : graphs
         The two graphs G1 and G2 must be of the same type.
 
     node_match : callable
@@ -563,7 +563,7 @@ def optimize_edit_paths(
 
     Parameters
     ----------
-    G1, G2: graphs
+    G1, G2 : graphs
         The two graphs G1 and G2 must be of the same type.
 
     node_match : callable
@@ -1369,7 +1369,7 @@ def _simrank_similarity_python(
     def avg_sim(s):
         return sum(newsim[w][x] for (w, x) in s) / len(s) if s else 0.0
 
-    Gadj = G.pred if G.is_directed() else G.adj
+    Gadj = G._pred if G.is_directed() else G._adj
 
     def sim(u, v):
         return importance_factor * avg_sim(list(product(Gadj[u], Gadj[v])))

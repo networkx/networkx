@@ -197,7 +197,7 @@ def strategy_connected_sequential(G, colors, traversal="bfs"):
         # Yield the source node, then all the nodes in the specified
         # traversal order.
         yield source
-        for _, end in traverse(G.subgraph(component), source):
+        for _, end in traverse(G, source):
             yield end
 
 
@@ -302,7 +302,7 @@ def greedy_color(G, strategy="largest_first", interchange=False):
        * ``'saturation_largest_first'``
        * ``'DSATUR'`` (alias for the previous strategy)
 
-    interchange: bool
+    interchange : bool
        Will use the color interchange algorithm described by [3]_ if set
        to ``True``.
 

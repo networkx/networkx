@@ -501,6 +501,21 @@ class TestMultiSourceDijkstra:
 
 
 class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
+    def test_weight_function_returning_none_skips_edge(self):
+        G = nx.DiGraph([(0, 1), (1, 2), (2, 2)])
+
+        def hide_edge(u, v, d):
+            return None if v == 2 else 1
+
+        distances = {0: 0, 1: 1}
+        bf = nx.bellman_ford_predecessor_and_distance(G, 0, weight=hide_edge)
+        assert bf == ({0: [], 1: [0]}, distances)
+        gr = nx.goldberg_radzik(G, 0, weight=hide_edge)
+        assert gr == ({0: None, 1: 0}, distances)
+        lengths, paths = nx.single_source_bellman_ford(G, 0, weight=hide_edge)
+        assert lengths == distances
+        assert paths == {0: [0], 1: [0, 1]}
+
     def test_single_node_graph(self):
         G = nx.DiGraph()
         G.add_node(0)
@@ -623,6 +638,50 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
         )
         pytest.raises(nx.NetworkXUnbounded, nx.goldberg_radzik, G, 1)
 
+    def test_find_negative_cycle_check_zero_weight_cycle(self):
+        # A zero-weight cycle is not a negative cycle.
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 1), (1, 0, -1)])
+        with pytest.raises(nx.NetworkXError, match="No negative cycles detected"):
+            nx.find_negative_cycle(G, 0)
+
+    def test_find_negative_cycle_inner_reports_non_cycle_node(self):
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [(1, 0, -1), (0, 3, -1), (2, 3, -1), (0, 2, -1), (2, 1, -1)]
+        )
+        with pytest.raises(nx.NetworkXUnbounded, match="Negative cycle"):
+            nx.bellman_ford_path_length(G, 0, 1)
+        # _inner_bellman_ford returns node 3 as node revealing the negative cycle
+        assert nx.find_negative_cycle(G, 0) == [0, 2, 1, 0]
+
+    def test_find_negative_cycle_seen_node_not_revisited(self):
+        # gh-9145 zero weight cycle reported when negative weight found
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [(0, 1, 0), (0, 3, -1), (2, 0, 0), (3, 0, 1), (3, 1, 0), (3, 2, -1)]
+        )  # 2-edge zero-weight (3, 0, 3) puts 3 in `seen`. It must be removed.
+        assert nx.find_negative_cycle(G, 0) == [0, 3, 2, 0]
+
+    def test_find_negative_cycle_with_zero_weight_cycle_present(self):
+        # gh-9145 zero weight cycle reported when negative weight found
+        G = nx.DiGraph()
+        G.add_weighted_edges_from(
+            [
+                (1, 0, 1),  # 0-weight 2-path to increase count_v for v=1
+                (0, 2, -1),
+                (1, 2, 1),  # zero weight cycle [1, 2, 3, 1]
+                (2, 3, 3),
+                (3, 1, -4),
+                (3, 5, 1),  # negative weight cycle [1, 0, 2, 3, 5, 1] or w/o 0
+                (5, 1, -100),
+                (5, 4, 1),  # 2 outs from 5. Not sure why this is needed but it is
+            ]
+        )
+        cycle = nx.find_negative_cycle(G, 0)
+        assert cycle == [1, 0, 2, 3, 1]
+        assert nx.path_weight(G, cycle, "weight") < 0
+
     def test_find_negative_cycle_longer_cycle(self):
         G = nx.cycle_graph(5, create_using=nx.DiGraph())
         nx.add_cycle(G, [3, 5, 6, 7, 8, 9])
@@ -632,12 +691,18 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
 
     def test_find_negative_cycle_no_cycle(self):
         G = nx.path_graph(5, create_using=nx.DiGraph())
-        pytest.raises(nx.NetworkXError, nx.find_negative_cycle, G, 3)
+        with pytest.raises(nx.NetworkXError):
+            nx.find_negative_cycle(G, 3)
 
     def test_find_negative_cycle_single_edge(self):
         G = nx.Graph()
         G.add_edge(0, 1, weight=-1)
         assert nx.find_negative_cycle(G, 1) == [1, 0, 1]
+
+    def test_find_negative_cycle_single_node_self_loop(self):
+        G = nx.DiGraph()
+        G.add_edge(0, 0, weight=-1)
+        assert nx.find_negative_cycle(G, 0) == [0, 0]
 
     def test_negative_weight(self):
         G = nx.cycle_graph(5, create_using=nx.DiGraph())
@@ -902,6 +967,11 @@ class TestBellmanFordAndGoldbergRadzik(WeightedTestBase):
 
 
 class TestJohnsonAlgorithm(WeightedTestBase):
+    def test_weight_function_returning_none_skips_edge(self):
+        G = nx.DiGraph([(0, 1), (1, 2)])
+        paths = nx.johnson(G, weight=lambda u, v, d: None if v == 2 else 1)
+        assert paths == {0: {0: [0], 1: [0, 1]}, 1: {1: [1]}, 2: {2: [2]}}
+
     def test_single_node_graph(self):
         G = nx.DiGraph()
         G.add_node(0)

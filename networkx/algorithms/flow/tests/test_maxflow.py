@@ -550,6 +550,25 @@ class TestMaxFlowMinCutInterface:
                         result = result[0]
                     assert fv == result, errmsg
 
+    def test_reusing_residual_after_edge_replacement(self):
+        # Replacing residual edges between runs rebuilds their attribute
+        # dicts without changing the edge count (and the copies retain
+        # stale flow values); flow functions must still reset and compute
+        # correctly, so any per-edge state cached across runs on the
+        # residual network must not trust previously seen dicts.
+        G = self.G
+        s, t = "x", "y"
+        R = build_residual_network(G, "capacity")
+        for flow_func in flow_funcs:
+            errmsg = f"Assertion failed in function: {flow_func.__name__}"
+            fv = nx.maximum_flow_value(G, s, t, flow_func=flow_func, residual=R)
+            for u, v in [("x", "a"), ("b", "c")]:
+                d = dict(R[u][v])
+                R.remove_edge(u, v)
+                R.add_edge(u, v, **d)
+            result = nx.maximum_flow_value(G, s, t, flow_func=flow_func, residual=R)
+            assert fv == result, errmsg
+
 
 # Tests specific to one algorithm
 def test_preflow_push_global_relabel_freq():
@@ -617,3 +636,25 @@ class TestCutoff:
                     G, 0, 4, flow_func=flow_func, cutoff=cutoff
                 )
                 assert cutoff == result, f"cutoff error in {flow_func.__name__}"
+
+
+def test_minimum_cut_partition_is_sink_reachable():
+    # Graph from gh-5239: two minimum cuts exist. The returned partition is the
+    # one nearest the sink (nodes that can reach t in the residual network, and
+    # their complement), not the one nearest the source.
+    G = nx.DiGraph()
+    for u, v, c in [
+        (35, 36, 2),
+        (36, 37, 2),
+        (37, 39, 2),
+        (39, 40, 2),
+        (40, 41, 1),
+        (41, 46, 1),
+        (46, 47, 1),
+    ]:
+        G.add_edge(u, v, capacity=c)
+    for f in flow_funcs:
+        cut_value, (source_set, sink_set) = nx.minimum_cut(G, 35, 47, flow_func=f)
+        assert cut_value == 1
+        assert source_set == {35, 36, 37, 39, 40, 41, 46}
+        assert sink_set == {47}

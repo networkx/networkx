@@ -158,25 +158,18 @@ def christofides(G, weight="weight", tree=None):
        the travelling salesman problem." No. RR-388. Carnegie-Mellon Univ
        Pittsburgh Pa Management Sciences Research Group, 1976.
     """
-    # Remove selfloops if necessary
-    loop_nodes = nx.nodes_with_selfloops(G)
-    try:
-        node = next(loop_nodes)
-    except StopIteration:
-        pass
-    else:
-        G = G.copy()
-        G.remove_edge(node, node)
-        G.remove_edges_from((n, n) for n in loop_nodes)
+    # Copy the graph, ignoring self-loops
+    L = G.copy()
+    L.remove_edges_from(nx.selfloop_edges(G))
+
     # Check that G is a complete graph
     N = len(G) - 1
-    # This check ignores selfloops which is what we want here.
-    if any(len(nbrdict) != N for n, nbrdict in G.adj.items()):
+    if any(len(nbrdict) != N for n, nbrdict in L._adj.items()):
         raise nx.NetworkXError("G must be a complete graph.")
 
     if tree is None:
         tree = nx.minimum_spanning_tree(G, weight=weight)
-    L = G.copy()
+
     L.remove_nodes_from([v for v, degree in tree.degree if not (degree % 2)])
     MG = nx.MultiGraph()
     MG.add_edges_from(tree.edges)
@@ -355,6 +348,11 @@ def traveling_salesman_problem(
     return best_path
 
 
+# Node attribute asadpour_atsp uses to pass the demands to min_cost_flow. It is
+# removed from G again before asadpour_atsp returns.
+_ASADPOUR_DEMAND = "__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"
+
+
 @not_implemented_for("undirected")
 @py_random_state(2)
 @nx._dispatchable(edge_attrs="weight", mutates_input=True)
@@ -412,6 +410,13 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
     NetworkXNotImplemented
         If `G` is an undirected graph.
 
+    Notes
+    -----
+    The internal min cost flow step needs node demands, which are stored on `G`
+    under the node attribute ``"__NETWORKX_TEMPORARY_ASADPOUR_DEMAND__"`` and
+    removed again before this function returns. A node attribute of that name
+    does not survive the call; no other node or edge data on `G` is touched.
+
     References
     ----------
     .. [1] A. Asadpour, M. X. Goemans, A. Madry, S. O. Gharan, and A. Saberi,
@@ -441,7 +446,7 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
     if N < 1:
         raise nx.NetworkXError("G must have at least two nodes")
     # This check ignores selfloops which is what we want here.
-    if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G.adj.items()):
+    if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G._adj.items()):
         raise nx.NetworkXError("G is not a complete DiGraph")
     # Check that the source vertex, if given, is in the graph
     if source is not None and source not in G.nodes:
@@ -496,12 +501,19 @@ def asadpour_atsp(G, weight="weight", seed=None, source=None):
         else:
             t_star.add_edge(v, u, **{weight: d})
 
-    # Find the node demands needed to neutralize the flow of t_star in G
+    # Find the node demands needed to neutralize the flow of t_star in G. The
+    # demands are only an input to the min cost flow below, so they go under a
+    # sentinel attribute name which is dropped again afterwards. That leaves the
+    # input graph unchanged without copying it.
     node_demands = {n: t_star.out_degree(n) - t_star.in_degree(n) for n in t_star}
-    nx.set_node_attributes(G, node_demands, "demand")
+    nx.set_node_attributes(G, node_demands, _ASADPOUR_DEMAND)
 
     # Find the min_cost_flow
-    flow_dict = nx.min_cost_flow(G, "demand")
+    try:
+        flow_dict = nx.min_cost_flow(G, _ASADPOUR_DEMAND)
+    finally:
+        for n in node_demands:
+            del G.nodes[n][_ASADPOUR_DEMAND]
 
     # Build the flow into t_star
     for source, values in flow_dict.items():
@@ -724,7 +736,7 @@ def held_karp_ascent(G, weight="weight"):
 
         Parameters
         ----------
-        k_xy : set
+        k : set
             The set of 1-arborescences which have the minimum rate of increase
             in the direction of ascent
 
@@ -800,9 +812,10 @@ def held_karp_ascent(G, weight="weight"):
     # Search for a cycle within k_max. If a cycle exists, return it as the
     # solution
     for k in k_max:
-        if len([n for n in k if k.degree(n) == 2]) == G.order():
-            # Tour found
-            # TODO: this branch does not restore original_edge_weights of G!
+        if len([n for n, deg in k.degree if deg == 2]) == G.order():  # Tour found
+            # Undo modifications to graph weights before returning
+            for u, v, d in G.edges(data=True):
+                d[weight] = original_edge_weights[(u, v)]
             return k.size(weight), k
 
     # Write the original edge weights back to G and every member of k_max at
@@ -1022,7 +1035,7 @@ def greedy_tsp(G, weight="weight", source=None):
     # Check that G is a complete graph
     N = len(G) - 1
     # This check ignores selfloops which is what we want here.
-    if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G.adj.items()):
+    if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G._adj.items()):
         raise nx.NetworkXError("G must be a complete graph.")
 
     if source is None:
@@ -1104,14 +1117,14 @@ def simulated_annealing_tsp(
 
         - "1-1": 1-1 exchange which transposes the position
           of two elements of the current solution.
-          The function called is :func:`swap_two_nodes`.
+          The function called is ``swap_two_nodes``.
           For example if we apply 1-1 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can get the following by the transposition of 1 and 4 elements:
           ``A' = [3, 2, 4, 1, 3]``
         - "1-0": 1-0 exchange which moves an node in the solution
           to a new position.
-          The function called is :func:`move_one_node`.
+          The function called is ``move_one_node``.
           For example if we apply 1-0 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can transfer the fourth element to the second position:
@@ -1236,7 +1249,7 @@ def simulated_annealing_tsp(
         # Check that G is a complete graph
         N = len(G) - 1
         # This check ignores selfloops which is what we want here.
-        if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G.adj.items()):
+        if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G._adj.items()):
             raise nx.NetworkXError("G must be a complete graph.")
 
         if G.number_of_nodes() == 2:
@@ -1331,14 +1344,14 @@ def threshold_accepting_tsp(
 
         - "1-1": 1-1 exchange which transposes the position
           of two elements of the current solution.
-          The function called is :func:`swap_two_nodes`.
+          The function called is ``swap_two_nodes``.
           For example if we apply 1-1 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can get the following by the transposition of 1 and 4 elements:
           ``A' = [3, 2, 4, 1, 3]``
         - "1-0": 1-0 exchange which moves an node in the solution
           to a new position.
-          The function called is :func:`move_one_node`.
+          The function called is ``move_one_node``.
           For example if we apply 1-0 exchange in the solution
           ``A = [3, 2, 1, 4, 3]``
           we can transfer the fourth element to the second position:
@@ -1471,7 +1484,7 @@ def threshold_accepting_tsp(
         # Check that G is a complete graph
         N = len(G) - 1
         # This check ignores selfloops which is what we want here.
-        if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G.adj.items()):
+        if any(len(nbrdict) - (n in nbrdict) != N for n, nbrdict in G._adj.items()):
             raise nx.NetworkXError("G must be a complete graph.")
 
         if G.number_of_nodes() == 2:

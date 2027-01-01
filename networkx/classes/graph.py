@@ -14,7 +14,7 @@ from functools import cached_property
 import networkx as nx
 from networkx import convert
 from networkx.classes.coreviews import AdjacencyView
-from networkx.classes.reportviews import DegreeView, EdgeView, NodeView
+from networkx.classes.reportviews import DegreeView, EdgeView, NodeView, _nbunch_iter
 
 __all__ = ["Graph"]
 
@@ -585,10 +585,10 @@ class Graph:
 
         Parameters
         ----------
-        nodes_for_adding : iterable container
-            A container of nodes (list, dict, set, etc.).
+        nodes_for_adding : iterable
+            An iterable of nodes (list, dict, set, etc.).
             OR
-            A container of (node, attribute dict) tuples.
+            An iterable of (node, attribute dict) tuples.
             Node attributes are updated using the attribute dict.
         attr : keyword arguments, optional (default= no attributes)
             Update attributes for all nodes in nodes.
@@ -704,9 +704,9 @@ class Graph:
 
         Parameters
         ----------
-        nodes : iterable container
-            A container of nodes (list, dict, set, etc.).  If a node
-            in the container is not in the graph it is silently
+        nodes : iterable
+            An iterable of nodes (list, dict, set, etc.).  If a node
+            in the iterable is not in the graph it is silently
             ignored.
 
         See Also
@@ -856,7 +856,7 @@ class Graph:
         See Also
         --------
         order: identical method
-        __len__: identical method
+        Graph.__len__: identical method
 
         Examples
         --------
@@ -877,7 +877,7 @@ class Graph:
         See Also
         --------
         number_of_nodes: identical method
-        __len__: identical method
+        Graph.__len__: identical method
 
         Examples
         --------
@@ -950,7 +950,7 @@ class Graph:
         >>> e = (1, 2)
         >>> G.add_edge(1, 2)  # explicit two-node form
         >>> G.add_edge(*e)  # single edge as tuple of two nodes
-        >>> G.add_edges_from([(1, 2)])  # add edges from iterable container
+        >>> G.add_edges_from([(1, 2)])  # add edges from iterable
 
         Associate data to edges using keywords:
 
@@ -987,8 +987,8 @@ class Graph:
 
         Parameters
         ----------
-        ebunch_to_add : container of edges
-            Each edge given in the container will be added to the
+        ebunch_to_add : iterable of edges
+            Each edge given in the iterable will be added to the
             graph. The edges must be given as 2-tuples (u, v) or
             3-tuples (u, v, d) where d is a dictionary containing edge data.
         attr : keyword arguments, optional
@@ -1068,8 +1068,8 @@ class Graph:
 
         Parameters
         ----------
-        ebunch_to_add : container of edges
-            Each edge given in the list or container will be added
+        ebunch_to_add : iterable of edges
+            Each edge given in the iterable will be added
             to the graph. The edges must be given as 3-tuples (u, v, w)
             where w is a number.
         weight : string, optional (default= 'weight')
@@ -1153,8 +1153,8 @@ class Graph:
 
         Parameters
         ----------
-        ebunch: list or container of edge tuples
-            Each edge given in the list or container will be removed
+        ebunch : iterable of edge tuples
+            Each edge given in the iterable will be removed
             from the graph. The edges can be:
 
                 - 2-tuples (u, v) edge between u and v.
@@ -1401,7 +1401,7 @@ class Graph:
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges from these nodes.
         data : string or bool, optional (default=False)
             The edge attribute returned in 3-tuple (u, v, ddict[data]).
@@ -1449,7 +1449,7 @@ class Graph:
         Parameters
         ----------
         u, v : nodes
-        default:  any Python object (default=None)
+        default : any Python object (default=None)
             Value to return if the edge (u, v) is not found.
 
         Returns
@@ -1519,7 +1519,7 @@ class Graph:
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
 
         weight : string or None, optional (default=None)
@@ -1799,7 +1799,7 @@ class Graph:
         Parameters
         ----------
         nodes : list, iterable
-            A container of nodes which will be iterated through once.
+            An iterable of nodes which will be iterated through once.
 
         Returns
         -------
@@ -2018,7 +2018,7 @@ class Graph:
 
         Parameters
         ----------
-        nbunch : single node, container, or all nodes (default= all nodes)
+        nbunch : single node, iterable, or all nodes (default= all nodes)
             The view will only report edges incident to these nodes.
 
         Returns
@@ -2049,33 +2049,4 @@ class Graph:
         or None, a :exc:`NetworkXError` is raised.  Also, if any object in
         nbunch is not hashable, a :exc:`NetworkXError` is raised.
         """
-        if nbunch is None:  # include all nodes via iterator
-            bunch = iter(self._adj)
-        elif nbunch in self:  # if nbunch is a single node
-            bunch = iter([nbunch])
-        else:  # if nbunch is a sequence of nodes
-
-            def bunch_iter(nlist, adj):
-                try:
-                    for n in nlist:
-                        if n in adj:
-                            yield n
-                except TypeError as err:
-                    exc, message = err, err.args[0]
-                    # capture error for non-sequence/iterator nbunch.
-                    if "iter" in message:
-                        exc = nx.NetworkXError(
-                            "nbunch is not a node or a sequence of nodes."
-                        )
-                    # capture single nodes that are not in the graph.
-                    if "object is not iterable" in message:
-                        exc = nx.NetworkXError(f"Node {nbunch} is not in the graph.")
-                    # capture error for unhashable node.
-                    if "hashable" in message:
-                        exc = nx.NetworkXError(
-                            f"Node {n} in sequence nbunch is not a valid node."
-                        )
-                    raise exc
-
-            bunch = bunch_iter(nbunch, self._adj)
-        return bunch
+        return _nbunch_iter(self._adj, nbunch)

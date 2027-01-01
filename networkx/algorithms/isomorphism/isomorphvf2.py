@@ -162,7 +162,7 @@ class GraphMatcher:
 
         Parameters
         ----------
-        G1,G2: NetworkX Graph or MultiGraph instances.
+        G1,G2 : NetworkX Graph or MultiGraph instances.
            The two graphs to check for isomorphism or monomorphism.
 
         Examples
@@ -245,18 +245,16 @@ class GraphMatcher:
             for node_1 in T1_inout:
                 yield node_1, node_2
 
-        else:
-            # If T1_inout and T2_inout were both empty....
+        elif not T2_inout and (not T1_inout or self.test != "graph"):
+            # both Ts are empty or (T2_inout empty and want subgraphs). Get others!
             # P(s) = (N_1 - M_1) x {min (N_2 - M_2)}
-            # if not (T1_inout or T2_inout):  # as suggested by  [2], incorrect
-            if 1:  # as inferred from [1], correct
-                # First we determine the candidate node for G2
-                other_node = min(G2_nodes - set(self.core_2), key=min_key)
-                for node in self.G1:
-                    if node not in self.core_1:
-                        yield node, other_node
-
-        # For all other cases, we don't have any candidate pairs.
+            # First we determine the candidate node for G2
+            other_node = min(G2_nodes - set(self.core_2), key=min_key)
+            for node in self.G1:
+                if node not in self.core_1:
+                    yield node, other_node
+        else:
+            return  # no pairs available for this problem type. Can't be morphic.
 
     def initialize(self):
         """Reinitializes the state of the algorithm.
@@ -291,21 +289,6 @@ class GraphMatcher:
 
     def is_isomorphic(self):
         """Returns True if G1 and G2 are isomorphic graphs."""
-
-        # Let's do two very quick checks!
-        # QUESTION: Should we call faster_graph_could_be_isomorphic(G1,G2)?
-        # For now, I just copy the code.
-
-        # Check global properties
-        if self.G1.order() != self.G2.order():
-            return False
-
-        # Check local properties
-        d1 = sorted(d for n, d in self.G1.degree())
-        d2 = sorted(d for n, d in self.G2.degree())
-        if d1 != d2:
-            return False
-
         try:
             x = next(self.isomorphisms_iter())
             return True
@@ -316,7 +299,22 @@ class GraphMatcher:
         """Generator over isomorphisms between G1 and G2."""
         # Declare that we are looking for a graph-graph isomorphism.
         self.test = "graph"
-        self.initialize()
+        self.initialize()  # clears self.mapping and/or sets up
+
+        # Let's do two very quick checks!
+        # QUESTION: Should we call faster_graph_could_be_isomorphic(G1,G2)?
+        # For now, we just copy the code from there.
+
+        # Check global properties
+        if self.G1.order() != self.G2.order():
+            return
+
+        # Check local properties
+        d1 = sorted(d for n, d in self.G1.degree)
+        d2 = sorted(d for n, d in self.G2.degree)
+        if d1 != d2:
+            return
+
         yield from self.match()
 
     def match(self):
@@ -415,6 +413,16 @@ class GraphMatcher:
     def subgraph_is_monomorphic(self):
         """Returns `True` if a subgraph of ``G1`` is monomorphic to ``G2``.
 
+        Notes
+        -----
+        For multigraphs, built-in multiedge match helpers such as
+        :func:`~networkx.algorithms.isomorphism.categorical_multiedge_match`
+        check equality of all parallel edge attributes between a pair of nodes,
+        which is intended for isomorphism checks. When testing subgraph
+        monomorphism where ``G1`` may contain extra parallel edges not in
+        ``G2``, provide a custom `edge_match` function that checks multiset
+        containment (e.g., using :class:`collections.Counter`).
+
         Examples
         --------
         When creating the `GraphMatcher`, the order of the arguments is important.
@@ -432,6 +440,20 @@ class GraphMatcher:
 
         >>> isomatcher = nx.isomorphism.GraphMatcher(H, G)
         >>> isomatcher.subgraph_is_monomorphic()
+        True
+
+        For a `MultiGraph` with edge attributes, define a multiset-containment
+        `edge_match` function using :class:`collections.Counter`:
+
+        >>> from collections import Counter
+        >>> MG = nx.MultiGraph([(0, 1, {"color": 0}), (0, 1, {"color": 1})])
+        >>> MH = nx.MultiGraph([(0, 1, {"color": 0})])
+        >>> def mono_match(e1, e2):
+        ...     c1 = Counter(d.get("color", -1) for d in e1.values())
+        ...     c2 = Counter(d.get("color", -1) for d in e2.values())
+        ...     return c2 <= c1
+        >>> mgm = nx.isomorphism.MultiGraphMatcher(MG, MH, edge_match=mono_match)
+        >>> mgm.subgraph_is_monomorphic()
         True
         """
         try:
@@ -664,11 +686,8 @@ class DiGraphMatcher(GraphMatcher):
             for node_1 in T1_out:
                 yield node_1, node_2
 
-        # If T1_out and T2_out were both empty....
-        # We compute the in-terminal sets.
-
-        # elif not (T1_out or T2_out):   # as suggested by [2], incorrect
-        else:  # as suggested by [1], correct
+        elif not T2_out and (not T1_out or self.test != "graph"):
+            # both T_outs are empty or (T2_out empty and want subgraphs). Check T_in!
             T1_in = [node for node in self.in_1 if node not in self.core_1]
             T2_in = [node for node in self.in_2 if node not in self.core_2]
 
@@ -679,17 +698,17 @@ class DiGraphMatcher(GraphMatcher):
                 for node_1 in T1_in:
                     yield node_1, node_2
 
-            # If all terminal sets are empty...
-            # P(s) = (N_1 - M_1) x {min (N_2 - M_2)}
-
-            # elif not (T1_in or T2_in):   # as suggested by  [2], incorrect
-            else:  # as inferred from [1], correct
+            elif not T2_in and (not T1_in or self.test != "graph"):
+                # all 4 Ts are empty or (T2s are empty and want subgraph). Get others!
+                # P(s) = (N_1 - M_1) x {min (N_2 - M_2)}
                 node_2 = min(G2_nodes - set(self.core_2), key=min_key)
                 for node_1 in G1_nodes:
                     if node_1 not in self.core_1:
                         yield node_1, node_2
-
-        # For all other cases, we don't have any candidate pairs.
+            else:
+                return  # no pairs available for this problem type. Can't be morphic.
+        else:
+            return  # no pairs available for this problem type. Can't be morphic.
 
     def initialize(self):
         """Reinitializes the state of the algorithm.
@@ -1096,25 +1115,17 @@ class GMState:
 
             # Now we add every other node...
 
-            # Updates for T_1^{inout}
-            new_nodes = set()
-            for node in GM.core_1:
-                new_nodes.update(
-                    [neighbor for neighbor in GM.G1[node] if neighbor not in GM.core_1]
-                )
-            for node in new_nodes:
-                if node not in GM.inout_1:
-                    GM.inout_1[node] = self.depth
+            # Incrementally update T_1^{inout} using the newly added node G1_node.
+            # Only neighbors of G1_node can newly enter the frontier.
+            for neighbor in GM.G1[G1_node]:
+                if neighbor not in GM.core_1 and neighbor not in GM.inout_1:
+                    GM.inout_1[neighbor] = self.depth
 
-            # Updates for T_2^{inout}
-            new_nodes = set()
-            for node in GM.core_2:
-                new_nodes.update(
-                    [neighbor for neighbor in GM.G2[node] if neighbor not in GM.core_2]
-                )
-            for node in new_nodes:
-                if node not in GM.inout_2:
-                    GM.inout_2[node] = self.depth
+            # Incrementally updates T_2^{inout} using the newly added node G2_node.
+            # Only neighbors of G2_node can newly enter the frontier.
+            for neighbor in GM.G2[G2_node]:
+                if neighbor not in GM.core_2 and neighbor not in GM.inout_2:
+                    GM.inout_2[neighbor] = self.depth
 
     def restore(self):
         """Deletes the GMState object and restores the class variables."""
@@ -1189,61 +1200,29 @@ class DiGMState:
 
             # Now we add every other node...
 
-            # Updates for T_1^{in}
-            new_nodes = set()
-            for node in GM.core_1:
-                new_nodes.update(
-                    [
-                        predecessor
-                        for predecessor in GM.G1.predecessors(node)
-                        if predecessor not in GM.core_1
-                    ]
-                )
-            for node in new_nodes:
-                if node not in GM.in_1:
-                    GM.in_1[node] = self.depth
+            # Incrementally update T_1^{in} using the newly added node G1_node.
+            # Only predecessors of G1_node can newly enter the frontier.
+            for predecessor in GM.G1.predecessors(G1_node):
+                if predecessor not in GM.core_1 and predecessor not in GM.in_1:
+                    GM.in_1[predecessor] = self.depth
 
-            # Updates for T_2^{in}
-            new_nodes = set()
-            for node in GM.core_2:
-                new_nodes.update(
-                    [
-                        predecessor
-                        for predecessor in GM.G2.predecessors(node)
-                        if predecessor not in GM.core_2
-                    ]
-                )
-            for node in new_nodes:
-                if node not in GM.in_2:
-                    GM.in_2[node] = self.depth
+            # Incrementally update T_2^{in} using the newly added node G2_node.
+            # Only predecessors of G2_node can newly enter the frontier.
+            for predecessor in GM.G2.predecessors(G2_node):
+                if predecessor not in GM.core_2 and predecessor not in GM.in_2:
+                    GM.in_2[predecessor] = self.depth
 
-            # Updates for T_1^{out}
-            new_nodes = set()
-            for node in GM.core_1:
-                new_nodes.update(
-                    [
-                        successor
-                        for successor in GM.G1.successors(node)
-                        if successor not in GM.core_1
-                    ]
-                )
-            for node in new_nodes:
-                if node not in GM.out_1:
-                    GM.out_1[node] = self.depth
+            # Incrementally update T_1^{out} using the newly added node G1_node.
+            # Only successors of G1_node can newly enter the frontier.
+            for successor in GM.G1.successors(G1_node):
+                if successor not in GM.core_1 and successor not in GM.out_1:
+                    GM.out_1[successor] = self.depth
 
-            # Updates for T_2^{out}
-            new_nodes = set()
-            for node in GM.core_2:
-                new_nodes.update(
-                    [
-                        successor
-                        for successor in GM.G2.successors(node)
-                        if successor not in GM.core_2
-                    ]
-                )
-            for node in new_nodes:
-                if node not in GM.out_2:
-                    GM.out_2[node] = self.depth
+            # Incrementally update T_2^{out} using the newly added node G2_node.
+            # Only successors of G2_node can newly enter the frontier.
+            for successor in GM.G2.successors(G2_node):
+                if successor not in GM.core_2 and successor not in GM.out_2:
+                    GM.out_2[successor] = self.depth
 
     def restore(self):
         """Deletes the DiGMState object and restores the class variables."""

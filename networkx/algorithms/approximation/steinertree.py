@@ -3,63 +3,7 @@ from itertools import chain
 import networkx as nx
 from networkx.utils import not_implemented_for, pairwise
 
-__all__ = ["metric_closure", "steiner_tree"]
-
-
-@not_implemented_for("directed")
-@nx._dispatchable(edge_attrs="weight", returns_graph=True)
-def metric_closure(G, weight="weight"):
-    """Return the metric closure of a graph.
-
-    The metric closure of a graph *G* is the complete graph in which each edge
-    is weighted by the shortest path distance between the nodes in *G* .
-
-    Parameters
-    ----------
-    G : NetworkX graph
-
-    Returns
-    -------
-    NetworkX graph
-        Metric closure of the graph `G`.
-
-    Notes
-    -----
-    .. deprecated:: 3.6
-       `metric_closure` is deprecated and will be removed in NetworkX 3.8.
-       Use :func:`networkx.all_pairs_shortest_path_length` instead.
-
-    """
-    import warnings
-
-    warnings.warn(
-        "metric_closure is deprecated and will be removed in NetworkX 3.8.\n"
-        "Use nx.all_pairs_shortest_path_length instead.",
-        category=DeprecationWarning,
-        stacklevel=5,
-    )
-
-    M = nx.Graph()
-
-    Gnodes = set(G)
-
-    # check for connected graph while processing first node
-    all_paths_iter = nx.all_pairs_dijkstra(G, weight=weight)
-    u, (distance, path) = next(all_paths_iter)
-    if len(G) != len(distance):
-        msg = "G is not a connected graph. metric_closure is not defined."
-        raise nx.NetworkXError(msg)
-    Gnodes.remove(u)
-    for v in Gnodes:
-        M.add_edge(u, v, distance=distance[v], path=path[v])
-
-    # first node done -- now process the rest
-    for u, (distance, path) in all_paths_iter:
-        Gnodes.remove(u)
-        for v in Gnodes:
-            M.add_edge(u, v, distance=distance[v], path=path[v])
-
-    return M
+__all__ = ["steiner_tree"]
 
 
 def _mehlhorn_steiner_tree(G, terminal_nodes, weight):
@@ -180,7 +124,7 @@ def steiner_tree(G, terminal_nodes, weight="weight", method=None):
     edge weights) among all such trees.
 
     The approximation algorithm is specified with the `method` keyword
-    argument. All three available algorithms produce a tree whose weight is
+    argument. All available algorithms produce a tree whose weight is
     within a ``(2 - (2 / l))`` factor of the weight of the optimal Steiner tree,
     where ``l`` is the minimum number of leaf nodes across all possible Steiner
     trees.
@@ -227,12 +171,22 @@ def steiner_tree(G, terminal_nodes, weight="weight", method=None):
 
     ValueError
         If the specified `method` is not supported.
+        If there are fewer than 2 terminal nodes
+
+    NetworkXError
+        If ``method=kou`` and `G` is not connected
+
+    KeyError
+        If ``method=mehlhorn``, `G` is not connected, and there is not at least
+        one terminal node in every component.
 
     Notes
     -----
     For multigraphs, the edge between two nodes with minimum weight is the
     edge put into the Steiner tree.
 
+    The ``mehlhorn`` method supports graphs with multiple components, so long
+    as there is at least one terminal node in each component.
 
     References
     ----------
@@ -254,6 +208,11 @@ def steiner_tree(G, terminal_nodes, weight="weight", method=None):
         algo = ALGORITHMS[method]
     except KeyError as e:
         raise ValueError(f"{method} is not a valid choice for an algorithm.") from e
+
+    if len(terminal_nodes) < 2:
+        raise ValueError(
+            "The steiner tree problem with fewer than 2 terminal nodes is not well defined"
+        )
 
     edges = algo(G, terminal_nodes, weight)
     # For multigraph we should add the minimal weight edge keys

@@ -71,8 +71,6 @@ def random_reference(G, niter=1, connectivity=True, seed=None):
 
     from networkx.utils import cumulative_distribution, discrete_sequence
 
-    local_conn = nx.connectivity.local_edge_connectivity
-
     G = G.copy()
     keys, degrees = zip(*G.degree())  # keys, degree
     cdf = cumulative_distribution(degrees)  # cdf of degree
@@ -106,7 +104,7 @@ def random_reference(G, niter=1, connectivity=True, seed=None):
                 G.remove_edge(c, d)
 
                 # Check if the graph is still connected
-                if connectivity and local_conn(G, a, b) == 0:
+                if connectivity and not nx.has_path(G, a, b):
                     # Not connected, revert the swap
                     G.remove_edge(a, d)
                     G.remove_edge(c, b)
@@ -131,7 +129,7 @@ def lattice_reference(G, niter=5, D=None, connectivity=True, seed=None):
     G : graph
         An undirected graph.
 
-    niter : integer (optional, default=1)
+    niter : integer (optional, default=5)
         An edge is rewired approximately niter times.
 
     D : numpy.array (optional, default=None)
@@ -171,8 +169,6 @@ def lattice_reference(G, niter=5, D=None, connectivity=True, seed=None):
     import numpy as np
 
     from networkx.utils import cumulative_distribution, discrete_sequence
-
-    local_conn = nx.connectivity.local_edge_connectivity
 
     if len(G) < 4:
         raise nx.NetworkXError("Graph has fewer than four nodes.")
@@ -230,7 +226,7 @@ def lattice_reference(G, niter=5, D=None, connectivity=True, seed=None):
                     G.remove_edge(c, d)
 
                     # Check if the graph is still connected
-                    if connectivity and local_conn(G, a, b) == 0:
+                    if connectivity and not nx.has_path(G, a, b):
                         # Not connected, revert the swap
                         G.remove_edge(a, d)
                         G.remove_edge(c, b)
@@ -338,11 +334,11 @@ def omega(G, niter=5, nrand=10, seed=None):
     G : NetworkX graph
         An undirected graph.
 
-    niter: integer (optional, default=5)
+    niter : integer (optional, default=5)
         Approximate number of rewiring per edge to compute the equivalent
         random graph.
 
-    nrand: integer (optional, default=10)
+    nrand : integer (optional, default=10)
         Number of random graphs generated to compute the maximal clustering
         coefficient (Cr) and average shortest path length (Lr).
 

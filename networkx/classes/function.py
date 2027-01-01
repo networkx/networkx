@@ -273,8 +273,8 @@ def add_star(G_to_add_to, nodes_for_star, **attr):
     ----------
     G_to_add_to : graph
         A NetworkX graph
-    nodes_for_star : iterable container
-        A container of nodes.
+    nodes_for_star : iterable
+        An iterable of nodes.
     attr : keyword arguments, optional (default= no attributes)
         Attributes to add to every edge in star.
 
@@ -305,8 +305,8 @@ def add_path(G_to_add_to, nodes_for_path, **attr):
     ----------
     G_to_add_to : graph
         A NetworkX graph
-    nodes_for_path : iterable container
-        A container of nodes.  A path will be constructed from
+    nodes_for_path : iterable
+        An iterable of nodes.  A path will be constructed from
         the nodes (in order) and added to the graph.
     attr : keyword arguments, optional (default= no attributes)
         Attributes to add to every edge in path.
@@ -337,8 +337,8 @@ def add_cycle(G_to_add_to, nodes_for_cycle, **attr):
     ----------
     G_to_add_to : graph
         A NetworkX graph
-    nodes_for_cycle: iterable container
-        A container of nodes.  A cycle will be constructed from
+    nodes_for_cycle : iterable
+        An iterable of nodes.  A cycle will be constructed from
         the nodes (in order) and added to the graph.
     attr : keyword arguments, optional (default= no attributes)
         Attributes to add to every edge in cycle.
@@ -373,9 +373,9 @@ def subgraph(G, nbunch):
        A NetworkX graph
 
     nbunch : list, iterable
-       A container of nodes that will be iterated through once (thus
+       An iterable of nodes that will be iterated through once (thus
        it should be an iterator or be iterable).  Each element of the
-       container should be a valid node type: any hashable type except
+       iterable should be a valid node type: any hashable type except
        None.  If nbunch is None, return all edges data in the graph.
        Nodes in nbunch that are not in the graph will be (quietly)
        ignored.
@@ -396,7 +396,7 @@ def induced_subgraph(G, nbunch):
     Parameters
     ----------
     G : NetworkX Graph
-    nbunch : node, container of nodes or None (for all nodes)
+    nbunch : node, iterable of nodes or None (for all nodes)
 
     Returns
     -------
@@ -730,7 +730,7 @@ def get_node_attributes(G, name, default=None):
     name : string
        Attribute name
 
-    default: object (default=None)
+    default : object (default=None)
        Default value of the node attribute if there is no value set for that
        node in graph. If `None` then nodes without this attribute are not
        included in the returned dict.
@@ -780,6 +780,8 @@ def remove_node_attributes(G, *attr_names, nbunch=None):
     >>> nx.get_node_attributes(G, "color")
     {}
     """
+    if not attr_names:
+        return
 
     if nbunch is None:
         nbunch = G.nodes()
@@ -791,6 +793,7 @@ def remove_node_attributes(G, *attr_names, nbunch=None):
                     del d[attr]
                 except KeyError:
                     pass
+    nx._clear_cache(G)
 
 
 @nx._dispatchable(preserve_edge_attrs=True, mutates_input=True)
@@ -943,7 +946,7 @@ def get_edge_attributes(G, name, default=None):
     name : string
        Attribute name
 
-    default: object (default=None)
+    default : object (default=None)
        Default value of the edge attribute if there is no value set for that
        edge in graph. If `None` then edges without this attribute are not
        included in the returned dict.
@@ -996,6 +999,9 @@ def remove_edge_attributes(G, *attr_names, ebunch=None):
     >>> nx.get_edge_attributes(G, "weight")
     {}
     """
+    if not attr_names:
+        return
+
     if ebunch is None:
         ebunch = G.edges(keys=True) if G.is_multigraph() else G.edges()
 
@@ -1009,6 +1015,7 @@ def remove_edge_attributes(G, *attr_names, ebunch=None):
                     del d[attr]
                 except KeyError:
                     pass
+    nx._clear_cache(G)
 
 
 def all_neighbors(graph, node):
@@ -1159,7 +1166,7 @@ def is_weighted(G, edge=None, weight="weight"):
         A 2-tuple specifying the only edge in `G` that will be tested. If
         None, then every edge in `G` is tested.
 
-    weight: string, optional
+    weight : string, optional
         The attribute name used to query for edge weights.
 
     Returns
@@ -1213,7 +1220,7 @@ def is_negatively_weighted(G, edge=None, weight="weight"):
         A 2-tuple specifying the only edge in `G` that will be tested. If
         None, then every edge in `G` is tested.
 
-    weight: string, optional
+    weight : string, optional
         The attribute name used to query for edge weights.
 
     Returns
@@ -1467,10 +1474,10 @@ def path_weight(G, path, weight):
     G : graph
         A NetworkX graph.
 
-    path: list
+    path : list
         A list of node labels which defines the path to traverse
 
-    weight: string
+    weight : string
         A string indicating which edge attribute to use for path cost
 
     Returns
@@ -1509,7 +1516,7 @@ def describe(G, describe_hook=None):
     G : graph
         A NetworkX graph.
 
-    describe_hook: callable, optional (default=None)
+    describe_hook : callable, optional (default=None)
         A function that takes a graph as input and returns a
         dictionary of additional properties to include in the description.
         The keys of the dictionary are the property names, and the values

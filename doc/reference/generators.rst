@@ -56,6 +56,7 @@ Expanders
    chordal_cycle_graph
    paley_graph
    maybe_regular_expander
+   maybe_regular_expander_graph
    is_regular_expander
    random_regular_expander_graph
 
@@ -98,6 +99,7 @@ Small
    pappus_graph
    petersen_graph
    sedgewick_maze_graph
+   shrikhande_graph
    tetrahedral_graph
    truncated_cube_graph
    truncated_tetrahedron_graph

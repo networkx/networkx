@@ -62,11 +62,11 @@ class TestWikipediaExample:
         assert gm.subgraph_is_monomorphic()
         assert gm.subgraph_is_isomorphic()
 
-        mapping = list(gm.mapping.items())
-        # this mapping is only one of the 48 possibilities
+        orig_mapping = gm.mapping.copy()
+        # this mapping is only one of the numb_maps possibilities
         all_mappings = list(gm.isomorphisms_iter())
         assert len(all_mappings) == numb_maps
-        assert dict(mapping) in all_mappings
+        assert orig_mapping in all_mappings
 
     @pytest.mark.parametrize("graph_class", [nx.Graph, nx.DiGraph])
     def test_subgraph(self, graph_class):
@@ -386,6 +386,41 @@ def test_isomorphism_iter2():
         assert s == 2 * L
 
 
+@pytest.mark.parametrize("is_directed", [True, False])
+def test_isomorphism_iter3(is_directed):
+    # motivated by gh-8891 which reported subgraph isomorphisms
+    create_using = nx.DiGraph if is_directed else nx.Graph
+    G1 = nx.empty_graph(2, create_using=create_using)
+    G2 = nx.empty_graph(1, create_using=create_using)
+    gm = (iso.DiGraphMatcher if is_directed else iso.GraphMatcher)(G1, G2)
+
+    # Check: G1 is subgraph isomorphic to G2, but not isomorphic
+    assert not gm.is_isomorphic()
+    assert gm.subgraph_is_isomorphic()
+    assert gm.subgraph_is_monomorphic()
+
+    # check that morphism_iter matches is_morphic
+    assert not list(gm.isomorphisms_iter())
+    assert list(gm.subgraph_isomorphisms_iter())
+    assert list(gm.subgraph_monomorphisms_iter())
+
+
+@pytest.mark.parametrize("is_directed", [True, False])
+def test_isomorphism_reuse_matcher(is_directed):
+    # motivated by discussion in gh-8895 about initialization
+    create_using = nx.DiGraph if is_directed else nx.Graph
+    G1 = nx.cycle_graph(4, create_using=create_using)
+    G2 = nx.cycle_graph(4, create_using=create_using)
+    gm = (iso.DiGraphMatcher if is_directed else iso.GraphMatcher)(G1, G2)
+
+    assert gm.is_isomorphic()
+    orig_mapping = gm.mapping.copy()
+    all_mappings = list(gm.isomorphisms_iter())
+    assert len(all_mappings) == (4 if is_directed else 8)
+    assert orig_mapping in all_mappings
+    assert orig_mapping != all_mappings[-1]
+
+
 def test_multiple():
     # Verify that we can use the graph matcher multiple times
     edges = [("A", "B"), ("B", "A"), ("B", "C")]
@@ -488,3 +523,24 @@ def test_three_node(e1, e2, isomorphic, subgraph_is_isomorphic):
     gm = iso.DiGraphMatcher(G1, G2)
     assert gm.is_isomorphic() == isomorphic
     assert gm.subgraph_is_isomorphic() == subgraph_is_isomorphic
+
+
+@pytest.mark.parametrize("nxGraph", [nx.Graph, nx.DiGraph])
+def test_graph_exactly_one_of_T1_or_T2_empty(nxGraph):
+    G = nx.empty_graph(range(1, 6), create_using=nxGraph)
+    G.add_weighted_edges_from([(1, 2, "A"), (2, 3, "B"), (4, 5, "C")], weight="label")
+
+    SG = nx.empty_graph(range(7, 11), create_using=nxGraph)
+    SG.add_weighted_edges_from([(7, 8, "A"), (9, 10, "C")], weight="label")
+
+    matcher = iso.DiGraphMatcher if G.is_directed() else iso.GraphMatcher
+    gm = matcher(G, SG, edge_match=iso.categorical_edge_match("label", None))
+    assert gm.subgraph_is_monomorphic()
+    assert gm.subgraph_is_isomorphic()
+    assert not gm.is_isomorphic()
+
+    # reverse G, SG to check when T1 not empty and T2 is. Should bail.
+    gm = matcher(SG, G, edge_match=iso.categorical_edge_match("label", None))
+    assert not gm.subgraph_is_monomorphic()
+    assert not gm.subgraph_is_isomorphic()
+    assert not gm.is_isomorphic()

@@ -202,29 +202,29 @@ def simple_cycles(G, length_bound=None):
             raise ValueError("length bound must be non-negative")
 
     directed = G.is_directed()
-    yield from ([v] for v, Gv in G.adj.items() if v in Gv)
+    yield from ([v] for v, Gv in G._adj.items() if v in Gv)
 
     if length_bound is not None and length_bound == 1:
         return
 
     if G.is_multigraph() and not directed:
         visited = set()
-        for u, Gu in G.adj.items():
+        for u, Gu in G._adj.items():
             multiplicity = ((v, len(Guv)) for v, Guv in Gu.items() if v in visited)
             yield from ([u, v] for v, m in multiplicity if m > 1)
             visited.add(u)
 
     # explicitly filter out loops; implicitly filter out parallel edges
     if directed:
-        G = nx.DiGraph((u, v) for u, Gu in G.adj.items() for v in Gu if v != u)
+        G = nx.DiGraph((u, v) for u, Gu in G._adj.items() for v in Gu if v != u)
     else:
-        G = nx.Graph((u, v) for u, Gu in G.adj.items() for v in Gu if v != u)
+        G = nx.Graph((u, v) for u, Gu in G._adj.items() for v in Gu if v != u)
 
     # this case is not strictly necessary but improves performance
     if length_bound is not None and length_bound == 2:
         if directed:
             visited = set()
-            for u, Gu in G.adj.items():
+            for u, Gu in G._adj.items():
                 yield from (
                     [v, u] for v in visited.intersection(Gu) if G.has_edge(v, u)
                 )
@@ -424,7 +424,7 @@ def _bounded_cycle_search(G, path, length_bound):
     path : list
        A cycle prefix.  All cycles generated will begin with this prefix.
 
-    length_bound: int
+    length_bound : int
         A length bound.  All cycles generated will have length at most length_bound.
 
     Yields
@@ -575,9 +575,9 @@ def chordless_cycles(G, length_bound=None):
     multigraph = G.is_multigraph()
 
     if multigraph:
-        yield from ([v] for v, Gv in G.adj.items() if len(Gv.get(v, ())) == 1)
+        yield from ([v] for v, Gv in G._adj.items() if len(Gv.get(v, ())) == 1)
     else:
-        yield from ([v] for v, Gv in G.adj.items() if v in Gv)
+        yield from ([v] for v, Gv in G._adj.items() if v in Gv)
 
     if length_bound is not None and length_bound == 1:
         return
@@ -615,7 +615,7 @@ def chordless_cycles(G, length_bound=None):
         if not directed:
             B = F.copy()
             visited = set()
-        for u, Gu in G.adj.items():
+        for u, Gu in G._adj.items():
             if u in loops:
                 continue
             if directed:
@@ -771,6 +771,11 @@ def _chordless_cycle_search(F, B, path, length_bound):
 def recursive_simple_cycles(G):
     """Find simple cycles (elementary circuits) of a directed graph.
 
+    .. deprecated:: 3.8
+
+       recursive_simple_cycles is deprecated and will be removed in
+       NetworkX version 3.10. Use `simple_cycles` instead.
+
     A `simple cycle`, or `elementary circuit`, is a closed path where
     no node appears twice. Two elementary circuits are distinct if they
     are not cyclic permutations of each other.
@@ -814,6 +819,16 @@ def recursive_simple_cycles(G):
     --------
     simple_cycles, cycle_basis
     """
+    import warnings
+
+    warnings.warn(
+        (
+            "\n\nrecursive_simple_cycles is deprecated and will be removed in NetworkX 3.10.\n"
+            "Use `simple_cycles` instead.\n"
+        ),
+        DeprecationWarning,
+        stacklevel=5,
+    )
 
     # Jon Olav Vik, 2010-08-09
     def _unblock(thisnode):
@@ -1049,7 +1064,7 @@ def minimum_cycle_basis(G, weight=None):
     Parameters
     ----------
     G : NetworkX Graph
-    weight: string
+    weight : string
         name of the edge attribute to use for edge weights
 
     Returns

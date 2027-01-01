@@ -45,6 +45,26 @@ __all__ = [
 ]
 
 
+# TODO: This function can be removed when matplotlib v3.12 is the minimum supported
+# version
+def _make_mpl_FancyArrowPatch_legend_stub(
+    legend, orig_handle, xdescent, ydescent, width, height, fontsize
+):
+    """A patch_func for generating a legend patch that matches the color/style
+    of FancyArrowPatch objects (used for representing directed edges).
+
+    See https://matplotlib.org/stable/api/legend_handler_api.html#matplotlib.legend_handler.HandlerPatch
+    for further detail on the legend handler API."""
+    import matplotlib as mpl
+
+    return mpl.patches.FancyArrowPatch(
+        (-xdescent, -ydescent + height / 2),
+        (-xdescent + width, -ydescent + height / 2),
+        arrowstyle=orig_handle.get_arrowstyle(),
+        mutation_scale=width / 3,
+    )
+
+
 def apply_matplotlib_colors(
     G, src_attr, dest_attr, map, vmin=None, vmax=None, nodes=True
 ):
@@ -300,6 +320,7 @@ def display(
             * h_align : center
             * v_align : center
             * bbox : Dict describing a `matplotlib.patches.FancyBboxPatch`.
+            * rotation : 0,
               Default is None.
 
         * - node_shape
@@ -407,6 +428,7 @@ def display(
         * v_align : The vertical alignment of the label.
             one of "top", "center", "bottom"; default: "center"
         * bbox : A dict of parameters for `matplotlib.patches.FancyBboxPatch`.
+        * rotation : The degree of angle to rotate the label.
 
         Visible nodes without this attribute will be treated as if the value was True.
 
@@ -430,17 +452,17 @@ def display(
         Visible nodes missing this attribute will use the final node_color value.
 
     edge_visible : string or bool, default "visible"
-        A string nameing the edge attribute which stores if an edge should be drawn.
+        A string naming the edge attribute which stores if an edge should be drawn.
         If `True`, all edges will be drawn while if `False` no edges will be visible.
         If incomplete, edges missing this attribute will be shown by default. Values
         of this attribute are expected to be booleans.
 
     edge_width : string or int, default "width"
-        A string nameing the edge attribute which stores the width of each edge.
+        A string naming the edge attribute which stores the width of each edge.
         Visible edges without this attribute will use a default width of 1.0.
 
     edge_color : string or color, default "color"
-        A string nameing the edge attribute which stores of color of each edge.
+        A string naming the edge attribute which stores of color of each edge.
         Visible edges without this attribute will be drawn black. Each color can be
         a string or rgb (or rgba) tuple of floats from 0.0 to 1.0.
 
@@ -502,7 +524,7 @@ def display(
         will use a default value of 0.
 
     edge_target_margin : string or int, default "target_margin"
-        A string naming the edge attribute which stores the minimumm margin (gap) between
+        A string naming the edge attribute which stores the minimum margin (gap) between
         the target node and the end of the edge. Visible edges without this attribute
         will use a default value of 0.
 
@@ -544,6 +566,7 @@ def display(
             "h_align": "center",
             "v_align": "center",
             "bbox": None,
+            "rotation": 0,
         },
         "node_shape": "o",
         "node_alpha": 1.0,
@@ -575,11 +598,23 @@ def display(
     }
 
     # Check arguments
-    for kwarg in kwargs:
+    known_node_attr = {}
+    known_edge_attr = {}
+    for kwarg, kwarg_value in kwargs.items():
         if kwarg not in defaults:
             raise nx.NetworkXError(
                 f"Unrecognized visualization keyword argument: {kwarg}"
             )
+        if kwarg.startswith("node_") and not isinstance(kwarg_value, dict):
+            if any(kwarg_value in node_data for (_, node_data) in G.nodes(data=True)):
+                known_node_attr[kwarg_value] = True
+            elif kwarg_value == kwarg.split("_", 1)[1]:
+                kwargs[kwarg] = defaults[kwarg]
+        elif kwarg.startswith("edge_") and not isinstance(kwarg_value, dict):
+            if any(kwarg_value in edge_data for (*_, edge_data) in G.edges(data=True)):
+                known_edge_attr[kwarg_value] = True
+            elif kwarg_value == kwarg.split("_", 1)[1]:
+                kwargs[kwarg] = defaults[kwarg]
 
     if canvas is None:
         canvas = plt.gca()
@@ -605,7 +640,7 @@ def display(
         attr = kwargs.get(param_name, attr)
 
         if default is None:
-            # raise instead of using non-existant default value
+            # raise instead of using non-existent default value
             for n in seq:
                 if attr not in node_subgraph.nodes[n]:
                     raise nx.NetworkXError(f"Attribute '{attr}' missing for node {n}")
@@ -615,7 +650,7 @@ def display(
         # attributes which are on the graph
         if (
             attr is not None
-            and nx.get_node_attributes(node_subgraph, attr) == {}
+            and not known_node_attr.get(attr, False)
             and any(attr == v for k, v in kwargs.items() if "node" in k)
         ):
             return [attr for _ in seq]
@@ -665,14 +700,14 @@ def display(
         attr = kwargs.get(param_name, attr)
 
         if default is None:
-            # raise instead of using non-existant default value
+            # raise instead of using non-existent default value
             for e in seq:
                 if attr not in edge_subgraph.edges[e]:
                     raise nx.NetworkXError(f"Attribute '{attr}' missing for edge {e}")
 
         if (
             attr is not None
-            and nx.get_edge_attributes(edge_subgraph, attr) == {}
+            and not known_edge_attr.get(attr, False)
             and any(attr == v for k, v in kwargs.items() if "edge" in k)
         ):
             return [attr for _ in seq]
@@ -691,7 +726,7 @@ def display(
 
         if (
             attr is not None
-            and nx.get_edge_attributes(edge_subgraph, attr) == {}
+            and not known_edge_attr.get(attr, False)
             and attr in kwargs.values()
         ):
             return attr
@@ -711,7 +746,7 @@ def display(
 
         if (
             attr is not None
-            and nx.get_node_attributes(subgraph, attr) == {}
+            and not known_node_attr.get(attr, False)
             and attr in kwargs.values()
         ):
             return attr
@@ -841,6 +876,8 @@ def display(
         pos = default_display_pos_attr
         kwargs["node_pos"] = default_display_pos_attr
 
+    known_node_attr[pos] = True
+
     # Each shape requires a new scatter object since they can't have different
     # shapes.
     if len(visible_nodes) > 0:
@@ -935,6 +972,7 @@ def display(
                 verticalalignment=lbl.get("v_align", defaults["node_label"]["v_align"]),
                 transform=canvas.transData,
                 bbox=lbl.get("bbox", defaults["node_label"]["bbox"]),
+                rotation=lbl.get("rotation", defaults["node_label"]["rotation"]),
             )
 
     ### Draw edges
@@ -1611,7 +1649,6 @@ class FancyArrowFactory:
     ):
         import matplotlib as mpl
         import matplotlib.patches  # call as mpl.patches
-        import matplotlib.pyplot as plt
         import numpy as np
 
         if isinstance(connectionstyle, str):
@@ -1989,6 +2026,23 @@ def draw_networkx_edges(
                 msg.format("connectionstyle"), category=UserWarning, stacklevel=2
             )
 
+    # -------------------------------------------------------------------------
+    # TODO: this chunk between the comment lines can be deleted when
+    # matplotlib v3.12 becomes the minimum supported version
+    #
+    # When using FancyArrowPatches + labels, add a custom FancyArrowPatch
+    # legend handler to the matplotlib default legend_handlers to fully render
+    # the FancyArrowPatch properties (especially the arrowstyle) in the legend
+    if not use_linecollection and label is not None:
+        mpl.legend.Legend.update_default_handler_map(
+            {
+                mpl.patches.FancyArrowPatch: mpl.legend_handler.HandlerPatch(
+                    patch_func=_make_mpl_FancyArrowPatch_legend_stub
+                )
+            }
+        )
+    # -------------------------------------------------------------------------
+
     # NOTE: Arrowstyle modification must occur after the warnings section
     if arrowstyle is None:
         arrowstyle = "-|>" if G.is_directed() else "-"
@@ -2100,6 +2154,8 @@ def draw_networkx_edges(
         edge_viz_obj = []
         for i in range(len(edgelist)):
             arrow = fancy_arrow_factory(i)
+            if i == 0 and label is not None:
+                arrow.set_label(label)
             ax.add_patch(arrow)
             edge_viz_obj.append(arrow)
 
@@ -2137,6 +2193,7 @@ def draw_networkx_labels(
     ax=None,
     clip_on=True,
     hide_ticks=True,
+    rotation=0,
 ):
     """Draw node labels on the graph G.
 
@@ -2192,6 +2249,10 @@ def draw_networkx_labels(
         are removed from the axes. To set ticks and tick labels to the pyplot default,
         use ``hide_ticks=False``.
 
+    rotation : float or dictionary of floats (default=0)
+        Rotation of text labels in degrees (anti-clockwise). If a dictionary is
+        specified it must be keyed by node.
+
     Returns
     -------
     dict
@@ -2239,6 +2300,9 @@ def draw_networkx_labels(
     check_individual_params(font_weight, "font_weight")
     check_individual_params(font_family, "font_family")
     check_individual_params(alpha, "alpha")
+    check_individual_params(horizontalalignment, "horizontalalignment")
+    check_individual_params(verticalalignment, "verticalalignment")
+    check_individual_params(rotation, "rotation")
 
     text_items = {}  # there is no text collection so we'll fake one
     for n, label in labels.items():
@@ -2254,11 +2318,16 @@ def draw_networkx_labels(
             family=get_param_value(n, font_family, "font_family"),
             weight=get_param_value(n, font_weight, "font_weight"),
             alpha=get_param_value(n, alpha, "alpha"),
-            horizontalalignment=horizontalalignment,
-            verticalalignment=verticalalignment,
+            horizontalalignment=get_param_value(
+                n, horizontalalignment, "horizontalalignment"
+            ),
+            verticalalignment=get_param_value(
+                n, verticalalignment, "verticalalignment"
+            ),
             transform=ax.transData,
             bbox=bbox,
             clip_on=clip_on,
+            rotation=get_param_value(n, rotation, "rotation"),
         )
         text_items[n] = t
 
