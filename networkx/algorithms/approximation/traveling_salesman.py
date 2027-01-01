@@ -1062,7 +1062,7 @@ def greedy_tsp(G, weight="weight", source=None):
 @nx._dispatchable(edge_attrs="weight")
 def simulated_annealing_tsp(
     G,
-    init_cycle,
+    init_cycle="greedy",
     weight="weight",
     source=None,
     temp=100,
@@ -1093,9 +1093,8 @@ def simulated_annealing_tsp(
         `G` should be a complete weighted graph.
         The distance between all pairs of nodes should be included.
 
-    init_cycle : list of all nodes or "greedy"
+    init_cycle : list of all nodes or "greedy", optional (default="greedy")
         The initial solution (a cycle through all nodes returning to the start).
-        This argument has no default to make you think about it.
         If "greedy", use `greedy_tsp(G, weight)`.
         Other common starting cycles are `list(G) + [next(iter(G))]` or the final
         result of `simulated_annealing_tsp` when doing `threshold_accepting_tsp`.
@@ -1292,7 +1291,7 @@ def simulated_annealing_tsp(
 @nx._dispatchable(edge_attrs="weight")
 def threshold_accepting_tsp(
     G,
-    init_cycle,
+    init_cycle="greedy",
     weight="weight",
     source=None,
     threshold=1,
@@ -1320,9 +1319,8 @@ def threshold_accepting_tsp(
         `G` should be a complete weighted graph.
         The distance between all pairs of nodes should be included.
 
-    init_cycle : list or "greedy"
+    init_cycle : list or "greedy", optional (default="greedy")
         The initial solution (a cycle through all nodes returning to the start).
-        This argument has no default to make you think about it.
         If "greedy", use `greedy_tsp(G, weight)`.
         Other common starting cycles are `list(G) + [next(iter(G))]` or the final
         result of `simulated_annealing_tsp` when doing `threshold_accepting_tsp`.
