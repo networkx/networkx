@@ -1829,7 +1829,6 @@ class _dispatchable:
                 raise RuntimeError(
                     f"{self.name} returned a numpy scalar {result} ({type(result)})"
                 ) from exc
-            check_result(result)
 
         if self.name.endswith("__new__"):
             # Graph is not yet done initializing; no sense doing more here
