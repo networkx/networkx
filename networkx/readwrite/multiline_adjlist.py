@@ -241,7 +241,8 @@ def parse_multiline_adjlist(
        Convert edges to this type.
 
     comments : string, optional
-       Marker for comment lines
+       Marker for comment lines. If no character should be treated as a
+       comment, use ``comments=None``.
 
     delimiter : string, optional
        Separator for node labels.  The default is whitespace.
@@ -269,9 +270,10 @@ def parse_multiline_adjlist(
 
     G = nx.empty_graph(0, create_using)
     for line in lines:
-        p = line.find(comments)
-        if p >= 0:
-            line = line[:p]
+        if comments is not None:
+            p = line.find(comments)
+            if p >= 0:
+                line = line[:p]
         if not line:
             continue
         try:
@@ -294,9 +296,10 @@ def parse_multiline_adjlist(
                 except StopIteration as err:
                     msg = f"Failed to find neighbor for node ({u})"
                     raise TypeError(msg) from err
-                p = line.find(comments)
-                if p >= 0:
-                    line = line[:p]
+                if comments is not None:
+                    p = line.find(comments)
+                    if p >= 0:
+                        line = line[:p]
                 if line:
                     break
             vlist = line.rstrip("\n").split(delimiter)
@@ -358,7 +361,8 @@ def read_multiline_adjlist(
        Convert edge data to this type.
 
     comments : string, optional
-       Marker for comment lines
+       Marker for comment lines. If no character should be treated as a
+       comment, use ``comments=None``.
 
     delimiter : string, optional
        Separator for node labels.  The default is whitespace.
