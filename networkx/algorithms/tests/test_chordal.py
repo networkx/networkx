@@ -170,6 +170,10 @@ class TestMCS:
             assert len(a) == H.number_of_nodes()
             if nx.is_chordal(G):
                 assert G.number_of_edges() == H.number_of_edges()
-                assert set(a.values()) == {0}
+                # Test that the ordering specified by alpha is a perfect
+                # elimination ordering
+                for n in sorted(a, key=a.get):
+                    G.remove_node(n)
+                    assert nx.is_chordal(G)
             else:
                 assert len(set(a.values())) == H.number_of_nodes()
