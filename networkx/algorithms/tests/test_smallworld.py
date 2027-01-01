@@ -74,3 +74,34 @@ def test_graph_no_edges(f):
     G.add_nodes_from([0, 1, 2, 3])
     with pytest.raises(nx.NetworkXError, match="Graph has fewer that 2 edges"):
         f(G)
+
+
+def test_lattice_reference_does_not_lengthen_ties():
+    n = 60
+
+    def distance(u, v):
+        return min(abs(u - v), n - abs(u - v))
+
+    class LoggedGraph(nx.Graph):
+        log = []
+
+        def copy(self, as_view=False):
+            copied = super().copy(as_view=as_view)
+            type(self).log.clear()
+            return copied
+
+        def add_edge(self, u, v, **attr):
+            type(self).log.append((1, distance(u, v)))
+            super().add_edge(u, v, **attr)
+
+        def remove_edge(self, u, v):
+            type(self).log.append((-1, distance(u, v)))
+            super().remove_edge(u, v)
+
+    base = nx.connected_watts_strogatz_graph(n, 6, 0.3, seed=2)
+    G = LoggedGraph(base)
+    LoggedGraph.log.clear()
+    lattice_reference(G, niter=5, connectivity=False, seed=1)
+
+    swaps = [LoggedGraph.log[i : i + 4] for i in range(0, len(LoggedGraph.log), 4)]
+    assert all(sum(sign * length for sign, length in swap) <= 0 for swap in swaps)

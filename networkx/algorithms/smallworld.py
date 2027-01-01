@@ -218,7 +218,7 @@ def lattice_reference(G, niter=5, D=None, connectivity=True, seed=None):
 
             # don't create parallel edges
             if (d not in G[a]) and (b not in G[c]):
-                if D[ai, bi] + D[ci, di] >= D[ai, ci] + D[bi, di]:
+                if D[ai, bi] + D[ci, di] >= D[ai, di] + D[ci, bi]:
                     # only swap if we get closer to the diagonal
                     G.add_edge(a, d)
                     G.add_edge(c, b)
