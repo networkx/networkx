@@ -388,86 +388,65 @@ def _require_partition(G, partition):
 require_partition = argmap(_require_partition, (0, 1))
 
 
+def _node_community_map(partition):
+    return {
+        node: community_id
+        for community_id, community in enumerate(partition)
+        for node in community
+    }
+
+
 @nx._dispatchable
 def intra_community_edges(G, partition):
-    """Returns the number of intra-community edges for a partition of `G`.
+    """Return the number of edges within communities.
+
+    Parallel edges and self-loops are counted individually.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    The "intra-community edges" are those edges joining a pair of nodes
-    in the same block of the partition.
-
+        Disjoint sets whose union is the node set of `G`.
     """
-    return sum(G.subgraph(block).size() for block in partition)
+    node_community = _node_community_map(partition)
+    return sum(1 for u, v in G.edges() if node_community[u] == node_community[v])
 
 
 @nx._dispatchable
 def inter_community_edges(G, partition):
-    """Returns the number of inter-community edges for a partition of `G`.
-    according to the given
-    partition of the nodes of `G`.
+    """Return the number of adjacent node pairs in different communities.
+
+    Parallel edges count once per pair. Pairs are ordered for directed graphs.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    The *inter-community edges* are those edges joining a pair of nodes
-    in different blocks of the partition.
-
-    Implementation note: this function creates an intermediate graph
-    that may require the same amount of memory as that of `G`.
-
+        Disjoint sets whose union is the node set of `G`.
     """
-    # Alternate implementation that does not require constructing a new
-    # graph object (but does require constructing an affiliation
-    # dictionary):
-    #
-    #     aff = dict(chain.from_iterable(((v, block) for v in block)
-    #                                    for block in partition))
-    #     return sum(1 for u, v in G.edges() if aff[u] != aff[v])
-    #
-    MG = nx.MultiDiGraph if G.is_directed() else nx.MultiGraph
-    return nx.quotient_graph(G, partition, create_using=MG).size()
+    node_community = _node_community_map(partition)
+    count = sum(
+        1
+        for u, neighbors in G._adj.items()
+        for v in neighbors
+        if node_community[u] != node_community[v]
+    )
+    # Undirected adjacency lists include each pair twice.
+    return count if G.is_directed() else count // 2
 
 
 @nx._dispatchable
 def inter_community_non_edges(G, partition):
-    """Returns the number of inter-community non-edges according to the
-    given partition of the nodes of `G`.
+    """Return the number of nonadjacent node pairs in different communities.
+
+    Pairs are ordered for directed graphs.
 
     Parameters
     ----------
-    G : NetworkX graph.
-
+    G : NetworkX graph
     partition : iterable of sets of nodes
-        This must be a partition of the nodes of `G`.
-
-    A *non-edge* is a pair of nodes (undirected if `G` is undirected)
-    that are not adjacent in `G`. The *inter-community non-edges* are
-    those non-edges on a pair of nodes in different blocks of the
-    partition.
-
-    Implementation note: this function creates two intermediate graphs,
-    which may require up to twice the amount of memory as required to
-    store `G`.
-
+        Disjoint sets whose union is the node set of `G`.
     """
-    # Alternate implementation that does not require constructing two
-    # new graph objects (but does require constructing an affiliation
-    # dictionary):
-    #
-    #     aff = dict(chain.from_iterable(((v, block) for v in block)
-    #                                    for block in partition))
-    #     return sum(1 for u, v in nx.non_edges(G) if aff[u] != aff[v])
-    #
     return inter_community_edges(nx.complement(G), partition)
 
 

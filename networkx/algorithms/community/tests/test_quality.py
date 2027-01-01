@@ -527,6 +527,14 @@ def test_inter_community_edges_with_digraphs():
     assert inter_community_edges(G, partition) == 2
 
 
+def test_inter_community_edges_with_multigraphs():
+    G = nx.MultiGraph()
+    G.add_nodes_from(range(4))
+    G.add_edges_from([(0, 1), (0, 2), (0, 2), (1, 2)])
+    partition = [{0, 1}, {2, 3}]
+    assert inter_community_edges(G, partition) == 2
+
+
 def test_map_equation_single_module_equals_visit_rate_entropy():
     """With every node in one module, the two-level map equation reduces to
     the entropy of the node visit rates. For the undirected path 0-1-2 the
