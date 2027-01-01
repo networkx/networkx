@@ -61,6 +61,50 @@ def test_dynamic_graph_has_timeformat(time_attr, dyn_attr, tmp_path):
     assert nx.utils.nodes_equal(G.edges, H.edges)
 
 
+def test_read_datetime_spells():
+    data = b"""<gexf xmlns="http://www.gexf.net/1.2draft" version="1.2">
+      <graph mode="dynamic" timeformat="dateTime">
+        <nodes>
+          <node id="n">
+            <spells>
+              <spell start="2020-01-01T08:00:00Z" end="2020-01-01T09:00:00Z"/>
+            </spells>
+          </node>
+        </nodes>
+      </graph>
+    </gexf>"""
+    G = nx.read_gexf(io.BytesIO(data))
+    assert G.nodes["n"]["spells"] == [("2020-01-01T08:00:00Z", "2020-01-01T09:00:00Z")]
+
+
+@pytest.mark.parametrize(
+    "timeformat, time",
+    [
+        ("dateTime", "2020-01-01T08:00:00Z"),
+        ("date", "2020-01-01"),
+        ("integer", 0),
+        ("double", 1.5),
+    ],
+)
+def test_read_missing_time_endpoints(timeformat, time):
+    data = f"""<gexf xmlns="http://www.gexf.net/1.2draft" version="1.2">
+      <graph mode="dynamic" timeformat="{timeformat}">
+        <attributes class="node" mode="dynamic">
+          <attribute id="0" title="score" type="integer"/>
+        </attributes>
+        <nodes>
+          <node id="n">
+            <attvalues><attvalue for="0" value="7" end="{time}"/></attvalues>
+            <spells><spell start="{time}"/></spells>
+          </node>
+        </nodes>
+      </graph>
+    </gexf>"""
+    G = nx.read_gexf(io.BytesIO(data.encode()))
+    assert G.nodes["n"]["spells"] == [(time, None)]
+    assert G.nodes["n"]["score"] == [(7, None, time)]
+
+
 def test_dynamic_boolean_attvalue_is_lowercase(tmp_path):
     """Boolean values in dynamic (spelled) attributes must be written as the
     xsd:boolean literals 'true'/'false', matching the static path. Previously
