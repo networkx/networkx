@@ -213,7 +213,8 @@ def parse_adjlist(
        Convert nodes to this type.
 
     comments : string, optional
-       Marker for comment lines
+       Marker for comment lines. If no character should be treated as a
+       comment, use ``comments=None``.
 
     delimiter : string, optional
        Separator for node labels.  The default is whitespace.
@@ -241,9 +242,10 @@ def parse_adjlist(
     """
     G = nx.empty_graph(0, create_using)
     for line in lines:
-        p = line.find(comments)
-        if p >= 0:
-            line = line[:p]
+        if comments is not None:
+            p = line.find(comments)
+            if p >= 0:
+                line = line[:p]
         if not len(line):
             continue
         vlist = line.rstrip("\n").split(delimiter)
@@ -293,7 +295,8 @@ def read_adjlist(
        Convert nodes to this type.
 
     comments : string, optional
-       Marker for comment lines
+       Marker for comment lines. If no character should be treated as a
+       comment, use ``comments=None``.
 
     delimiter : string, optional
        Separator for node labels.  The default is whitespace.

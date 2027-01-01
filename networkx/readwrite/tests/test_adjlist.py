@@ -352,3 +352,25 @@ def test_adjlist_rstrip_parsing(lines, delim):
     """Regression test related to gh-7465"""
     expected = nx.Graph([(1, 2), (1, 5), (2, 3), (2, 4), (3, 5)])
     nx.utils.graphs_equal(nx.parse_adjlist(lines, delimiter=delim), expected)
+
+
+@pytest.mark.parametrize(
+    ("write", "read"),
+    [
+        (nx.write_adjlist, nx.read_adjlist),
+        (nx.write_multiline_adjlist, nx.read_multiline_adjlist),
+    ],
+)
+def test_comments_none_keeps_comment_marker_in_node_names(write, read):
+    G = nx.Graph([("C#", "Java"), ("C#", "F#")])
+    fh = io.BytesIO()
+    write(G, fh, delimiter=",")
+    # The header written at the top of the file is made of comment lines.
+    data = b"".join(
+        line for line in fh.getvalue().splitlines(True) if not line.startswith(b"#")
+    )
+
+    H = read(io.BytesIO(data), delimiter=",", comments=None)
+
+    assert nodes_equal(H.nodes, G.nodes)
+    assert edges_equal(H.edges, G.edges)
