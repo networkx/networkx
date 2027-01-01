@@ -998,6 +998,34 @@ def test_asadpour_leaves_input_graph_unmodified():
     assert {(u, v): dict(d) for u, v, d in G.edges(data=True)} == edge_data
 
 
+def test_asadpour_restores_weights_when_tour_found():
+    pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+
+    G = nx.DiGraph()
+    G.add_weighted_edges_from(
+        [
+            (0, 1, 5),
+            (0, 2, 13),
+            (0, 3, 2),
+            (1, 0, 3),
+            (1, 2, 18),
+            (1, 3, 4),
+            (2, 0, 12),
+            (2, 1, 19),
+            (2, 3, 2),
+            (3, 0, 17),
+            (3, 1, 7),
+            (3, 2, 2),
+        ]
+    )
+    before = nx.get_edge_attributes(G, "weight")
+
+    nx_app.asadpour_atsp(G, seed=1)
+
+    assert nx.get_edge_attributes(G, "weight") == before
+
+
 @pytest.mark.slow
 def test_asadpour_integral_held_karp():
     """
