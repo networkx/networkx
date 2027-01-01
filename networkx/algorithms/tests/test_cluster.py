@@ -1,3 +1,8 @@
+import inspect
+import itertools
+import math
+import random
+
 import pytest
 
 import networkx as nx
@@ -236,11 +241,6 @@ class TestDirectedClustering:
 
 
 class TestDirectedWeightedClustering:
-    @classmethod
-    def setup_class(cls):
-        global np
-        np = pytest.importorskip("numpy")
-
     def test_clustering(self):
         G = nx.DiGraph()
         assert list(nx.clustering(G, weight="weight").values()) == []
@@ -304,8 +304,146 @@ class TestDirectedWeightedClustering:
         G.add_edge(0, 4, weight=2)
         assert nx.clustering(G)[0] == 1 / 6
         # Relaxed comparisons to allow graphblas-algorithms to pass tests
-        np.testing.assert_allclose(nx.clustering(G, weight="weight")[0], 1 / 12)
-        np.testing.assert_allclose(nx.clustering(G, 0, weight="weight"), 1 / 12)
+        assert nx.clustering(G, weight="weight")[0] == pytest.approx(1 / 12)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 12)
+
+    @staticmethod
+    def _clustering_from_definition(G, i):
+        """Sum over all ordered pairs of nbrs and edge directions, Fagiolo (2007)."""
+        max_weight = max(d.get("weight", 1) for *_, d in G.edges(data=True))
+
+        def intensities(u, v):
+            return [
+                math.cbrt(G.edges[e].get("weight", 1) / max_weight)
+                for e in [(u, v), (v, u)]
+                if e in G.edges
+            ]
+
+        triangles = sum(
+            a * b * c
+            for j, k in itertools.permutations(set(G) - {i}, 2)
+            for a in intensities(i, j)
+            for b in intensities(j, k)
+            for c in intensities(k, i)
+        )
+        preds, succs = set(G.pred[i]) - {i}, set(G.succ[i]) - {i}
+        d_tot = len(preds) + len(succs)
+        possible = 2 * (d_tot * (d_tot - 1) - 2 * len(preds & succs))
+        return triangles / possible if possible else 0
+
+    @pytest.mark.parametrize("selfloops", [True, False])
+    @pytest.mark.parametrize(
+        "weights",
+        [[0.5, 1, 2, 5], [-3, -1, 2, 4], [-3, -2, -1], [0, 0, 1, 2], [None, 0.5, 3]],
+        ids=["positive", "signed", "negative", "zeros", "missing"],
+    )
+    def test_matches_definition(self, weights, selfloops):
+        rng = random.Random(42)
+        G = nx.gnp_random_graph(10, 0.5, seed=42, directed=True)
+        if selfloops:
+            G.add_edges_from([(0, 0), (3, 3)])
+        for *_, d in G.edges(data=True):
+            if (w := rng.choice(weights)) is not None:
+                d["weight"] = w
+        expected = {n: self._clustering_from_definition(G, n) for n in G}
+        assert any(expected.values())
+
+        assert nx.clustering(G, weight="weight") == pytest.approx(expected)
+        subset = [7, 0, 3]
+        result = nx.clustering(G, subset, weight="weight")
+        assert result == pytest.approx({n: expected[n] for n in subset})
+        assert nx.clustering(G, 3, weight="weight") == pytest.approx(expected[3])
+
+        # Caching must not affect the result
+        for nodes in (None, subset, 3):
+            cached = nx.clustering(G, nodes, weight="weight", cache=True)
+            uncached = nx.clustering(G, nodes, weight="weight", cache=False)
+            assert uncached == pytest.approx(cached)
+        cached = nx.average_clustering(G, weight="weight", cache=True)
+        uncached = nx.average_clustering(G, weight="weight", cache=False)
+        assert uncached == pytest.approx(cached)
+
+    def test_cache_controls_weight_reuse(self):
+        num_lookups = 0
+
+        class CountingDict(dict):
+            def get(self, *args):
+                nonlocal num_lookups
+                num_lookups += 1
+                return super().get(*args)
+
+        class CountingDiGraph(nx.DiGraph):
+            edge_attr_dict_factory = CountingDict
+
+        def count_lookups(nodes, **kwargs):
+            nonlocal num_lookups
+            num_lookups = 0
+            # Use `orig_func` so that backends don't convert the graph
+            nx.clustering.orig_func(G, nodes, weight="weight", **kwargs)
+            return num_lookups
+
+        G = nx.complete_graph(6, create_using=CountingDiGraph)
+        m = G.number_of_edges()
+        # Once to find the max weight, then once from each end of the edge
+        assert count_lookups(None) == count_lookups(None, cache=True) == 3 * m
+        assert count_lookups(None, cache=False) > 3 * m
+
+        # Nothing is reused for a single node, so weights of edges that aren't in a
+        # triangle with it are only looked up to find the max weight
+        before = count_lookups(0)
+        G.add_edges_from((1, n) for n in range(10, 20))
+        assert count_lookups(0) == count_lookups(0, cache=True) == before + 10
+
+    @pytest.mark.parametrize("kwargs", [{}, {"cache": True}, {"cache": False}])
+    def test_average_clustering_forwards_cache(self, monkeypatch, kwargs):
+        # If `cache` is given, `clustering` must not be dispatched to a backend that
+        # may not support it, even if `backend="networkx"` was given.
+        expected = {**kwargs, "backend": "networkx"} if kwargs else {}
+
+        def clustering(G, nodes=None, weight=None, **received):
+            assert received == expected
+            return {0: 1}
+
+        monkeypatch.setattr("networkx.algorithms.cluster.clustering", clustering)
+        assert nx.average_clustering.orig_func(nx.DiGraph([(0, 1)]), **kwargs) == 1
+
+    @pytest.mark.parametrize("func", [nx.clustering, nx.average_clustering])
+    def test_cache_not_passed_to_backends_by_default(self, func):
+        # Dispatching passes all defaults, and backends may not support `cache`
+        bound = inspect.signature(func.orig_func).bind(nx.DiGraph())
+        bound.apply_defaults()
+        assert "cache" not in bound.kwargs
+
+    @pytest.mark.parametrize("func", [nx.clustering, nx.average_clustering])
+    def test_unexpected_keyword(self, func):
+        with pytest.raises(TypeError, match="unexpected keyword argument 'cahce'"):
+            func(nx.complete_graph(3), cahce=False)
+
+    @pytest.mark.parametrize("create_using", [nx.Graph, nx.DiGraph])
+    def test_cache_ignored_if_unweighted(self, create_using):
+        G = nx.complete_graph(4, create_using=create_using)
+        for cache in (True, False):
+            assert nx.clustering(G, cache=cache) == {0: 1, 1: 1, 2: 1, 3: 1}
+            assert nx.average_clustering(G, cache=cache) == 1
+
+    def test_selfloop_weight_affects_normalization(self):
+        G = nx.cycle_graph(3, create_using=nx.DiGraph)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 2)
+        G.add_edge(0, 0, weight=8)
+        assert nx.clustering(G, 0, weight="weight") == pytest.approx(1 / 16)
+
+    def test_no_edges(self):
+        G = nx.empty_graph(3, create_using=nx.DiGraph)
+        assert nx.clustering(G, weight="weight") == {0: 0, 1: 0, 2: 0}
+
+    def test_max_weight_zero(self):
+        # Without triangles the weights never need to be normalized
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 0), (1, 2, -1)])
+        assert nx.clustering(G, weight="weight") == {0: 0, 1: 0, 2: 0}
+        G.add_edge(2, 0, weight=0)
+        with pytest.raises(ZeroDivisionError):
+            nx.clustering(G, weight="weight")
 
 
 class TestWeightedClustering:

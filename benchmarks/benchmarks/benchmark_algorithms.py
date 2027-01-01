@@ -127,6 +127,24 @@ class DirectedAlgorithmBenchmarks:
         _ = nx.clustering(self.graphs_dict[graph])
 
 
+class DirectedWeightedClusteringBenchmarks:
+    timeout = 60
+    params = [(100, 0.1), (100, 0.5), (200, 0.5), (1000, 0.01)]
+    param_names = ["(n, p)"]
+
+    def setup(self, n_p):
+        rng = random.Random(42)
+        self.G = nx.gnp_random_graph(*n_p, seed=42, directed=True)
+        for *_, d in self.G.edges(data=True):
+            d["weight"] = rng.random()
+
+    def time_clustering(self, n_p):
+        _ = nx.clustering(self.G, weight="weight")
+
+    def time_clustering_single_node(self, n_p):
+        _ = nx.clustering(self.G, 0, weight="weight")
+
+
 class AlgorithmBenchmarksConnectedGraphsOnly:
     timeout = 120
     nodes = 100
