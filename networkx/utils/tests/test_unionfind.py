@@ -53,3 +53,35 @@ def test_empty_union():
     uf.union()
     assert uf[0] == 0
     assert uf[1] == 1
+
+
+def test_unionfind_iter_and_empty_to_sets():
+    uf = nx.utils.UnionFind()
+    assert list(uf) == []
+    assert list(uf.to_sets()) == []
+
+    uf = nx.utils.UnionFind([10, 20, 30])
+    assert set(uf) == {10, 20, 30}
+    assert sorted(map(sorted, uf.to_sets())) == [[10], [20], [30]]
+
+
+def test_unionfind_single_and_duplicate_union():
+    uf = nx.utils.UnionFind([1, 2])
+    uf.union(3)
+    assert uf[3] == 3
+    assert uf.weights[3] == 1
+
+    uf.union(1, 1, 2, 2)
+    assert uf[1] == uf[2]
+    assert uf.weights[uf[1]] == 2
+    assert sorted(map(sorted, uf.to_sets())) == [[1, 2], [3]]
+
+
+def test_unionfind_path_compression():
+    uf = nx.utils.UnionFind(range(6))
+    # Force a chain of parent pointers to verify path compression on lookup
+    for i in range(1, 6):
+        uf.parents[i] = i - 1
+    assert uf[5] == 0
+    for i in range(6):
+        assert uf.parents[i] == 0
