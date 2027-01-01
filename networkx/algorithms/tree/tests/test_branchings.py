@@ -693,3 +693,19 @@ def test_edgeless_graphs():
         nx.minimum_spanning_arborescence(G)
     with pytest.raises(nx.NetworkXException, match="No.*spanning arborescence in G."):
         nx.maximum_spanning_arborescence(G)
+
+
+@pytest.mark.parametrize("graph_type", [nx.DiGraph, nx.MultiDiGraph])
+@pytest.mark.parametrize(
+    "fn", [nx.minimum_spanning_arborescence, nx.maximum_spanning_arborescence]
+)
+def test_edgeless_graph_arborescence_no_copy_node_attrs(graph_type, fn):
+    """Regression test for handling of node attributes in emptygraph(1) case.
+
+    min/max_spanning_arboresence don't copy node data onto returned graph.
+    """
+    G = nx.empty_graph(1, create_using=graph_type)
+    G.nodes[0]["foo"] = "bar"
+
+    H = fn(G)
+    assert G.nodes[0]["foo"] == "bar" and H.nodes[0].get("foo") is None
