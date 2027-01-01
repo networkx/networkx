@@ -149,6 +149,29 @@ def test_pairwise():
     assert list(pairwise(empty_iter, cyclic=True)) == []
 
 
+@pytest.mark.parametrize(
+    ("iterable", "expected"),
+    [
+        ([0, 1, 2, 0], [(0, 1), (1, 2), (2, 0)]),
+        ([0, 1, 0], [(0, 1), (1, 0)]),
+        ([0, 0], [(0, 0)]),
+        ([0], [(0, 0)]),
+        ([None, 1, None], [(None, 1), (1, None)]),
+        ([None, 1], [(None, 1), (1, None)]),
+        ([None, None], [(None, None)]),
+        ([None], [(None, None)]),
+    ],
+)
+def test_pairwise_cyclic_edge_cases(iterable, expected):
+    assert list(pairwise(iterable, cyclic=True)) == expected
+    assert list(pairwise(iter(iterable), cyclic=True)) == expected
+
+
+def test_pairwise_cyclic_non_iterable():
+    with pytest.raises(TypeError):
+        pairwise(123, cyclic=True)
+
+
 def test_groups():
     many_to_one = dict(zip("abcde", [0, 0, 1, 1, 2]))
     actual = groups(many_to_one)
