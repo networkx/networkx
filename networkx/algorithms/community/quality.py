@@ -426,8 +426,12 @@ def inter_community_edges(G, partition):
     """
     node_community = _node_community_map(partition)
     count = sum(
-        1 for u in G._adj for v in G._adj[u] if node_community[u] != node_community[v]
+        1
+        for u, neighbors in G._adj.items()
+        for v in neighbors
+        if node_community[u] != node_community[v]
     )
+    # Undirected adjacency lists include each pair twice.
     return count if G.is_directed() else count // 2
 
 
