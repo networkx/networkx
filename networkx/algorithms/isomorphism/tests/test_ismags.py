@@ -914,3 +914,80 @@ def test_weightkey(graph_class):
     g2 = graph_class()
     g2.add_edge("C", "D")
     assert nx.is_isomorphic(g1, g2, edge_match=em)
+
+
+@pytest.mark.parametrize("graph_class", graph_classes)
+def test_symmetry_cache(graph_class):
+    """ISMAGS with a symmetry cache must populate and reuse cached cosets."""
+    g1 = graph_class([(0, 1), (1, 2), (2, 0), (2, 3), (3, 0)])
+    g2 = graph_class([(0, 1), (1, 2), (2, 0)])
+    if g1.is_multigraph():
+        g1.add_edge(0, 1)
+        g2.add_edge(0, 1)
+
+    uncached = iso.ISMAGS(g1, g2)
+    expected_cosets = uncached.analyze_subgraph_symmetry()
+    expected_matches = _matches_to_sets(
+        uncached.subgraph_isomorphisms_iter(symmetry=True)
+    )
+    assert expected_matches
+
+    cache = {}
+    cached_first = iso.ISMAGS(g1, g2, cache=cache)
+    assert cached_first.analyze_subgraph_symmetry() == expected_cosets
+    assert len(cache) == 1
+    assert (
+        _matches_to_sets(cached_first.subgraph_isomorphisms_iter(symmetry=True))
+        == expected_matches
+    )
+    assert len(cache) == 1
+
+    # Reusing the populated cache on a fresh ISMAGS instance hits the cache.
+    cached_second = iso.ISMAGS(g1, g2, cache=cache)
+    cached_second._refine_node_partition = None
+    assert cached_second.analyze_subgraph_symmetry() == expected_cosets
+    assert (
+        _matches_to_sets(cached_second.subgraph_isomorphisms_iter(symmetry=True))
+        == expected_matches
+    )
+
+
+def test_symmetry_cache_distinguishes_node_match_and_hash_collisions():
+    """Cache entries must not collide across node partitions or equal-hash nodes."""
+    # hash(-1) == hash(-2) in Python, so hashing the cache key to an int would collide
+    # between the "aabb" and "abba" labelings on this path.
+    g_aabb = nx.path_graph([0, -1, 6, -2])
+    nx.set_node_attributes(g_aabb, {0: "a", -1: "a", 6: "b", -2: "b"}, "label")
+    g_abba = nx.path_graph([0, -1, 6, -2])
+    nx.set_node_attributes(g_abba, {0: "a", -1: "b", 6: "b", -2: "a"}, "label")
+
+    nm = iso.categorical_node_match("label", None)
+    cache = {}
+
+    cosets_aabb = iso.ISMAGS(
+        g_aabb, g_aabb, node_match=nm, cache=cache
+    ).analyze_subgraph_symmetry()
+    cosets_abba = iso.ISMAGS(
+        g_abba, g_abba, node_match=nm, cache=cache
+    ).analyze_subgraph_symmetry()
+
+    assert len(cache) == 2
+    assert (
+        cosets_aabb
+        == iso.ISMAGS(g_aabb, g_aabb, node_match=nm).analyze_subgraph_symmetry()
+    )
+    assert (
+        cosets_abba
+        == iso.ISMAGS(g_abba, g_abba, node_match=nm).analyze_subgraph_symmetry()
+    )
+    assert cosets_aabb != cosets_abba
+    assert (
+        len(
+            list(
+                iso.ISMAGS(
+                    g_abba, g_abba, node_match=nm, cache=cache
+                ).isomorphisms_iter(symmetry=True)
+            )
+        )
+        == 1
+    )

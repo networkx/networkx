@@ -864,14 +864,12 @@ class ISMAGS:
         partition, edge_colors = self._sgn_partition, self._sge_colors
 
         if self._symmetry_cache is not None:
-            key = hash(
-                (
-                    tuple(self.subgraph.nodes),
-                    tuple(self.subgraph.edges),
-                    tuple(map(tuple, node_partition)),
-                    tuple(edge_colors.items()),
-                    self.subgraph.is_directed(),
-                )
+            key = (
+                tuple(self.subgraph.nodes),
+                tuple(self.subgraph.edges),
+                tuple(map(frozenset, partition)),
+                tuple(edge_colors.items()),
+                self.subgraph.is_directed(),
             )
             if key in self._symmetry_cache:
                 return self._symmetry_cache[key]
