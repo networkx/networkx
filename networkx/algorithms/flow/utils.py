@@ -196,7 +196,8 @@ def _capacity_function(G, capacity):
     Parameters
     ----------
     G : NetworkX graph
-        MultiGraph and MultiDiGraph are not supported.
+        For a multigraph, the callable is called once for each parallel
+        edge, with the attribute dictionary of that edge.
 
     capacity : string or callable
         If callable, the callable is returned unchanged. For it to work
@@ -229,3 +230,82 @@ def _capacity_function(G, capacity):
     # string representing the edge attribute containing the capacity of
     # the edge.
     return lambda u, v, data: data.get(capacity, inf)
+
+
+def _cost_function(G, weight):
+    """Returns a callable that returns the cost per unit of flow on an edge.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+        For a multigraph, the callable is called once for each parallel
+        edge, with the attribute dictionary of that edge.
+
+    weight : string or callable
+        If callable, the callable is returned unchanged. For it to work
+        it must accept exactly three positional arguments
+        ``(u, v, edge_attrs)``, where `u` and `v` are the endpoints of
+        an edge and ``edge_attrs`` is the corresponding edge attribute
+        dictionary. The callable must return either None (to hide an edge)
+        or a number representing the cost.
+
+        If string, it is interpreted as the key of an edge attribute storing
+        the cost. In this case, a new callable is returned that accepts
+        ``(u, v, edge_attrs)`` and returns ``edge_attrs[weight]``.
+
+    Returns
+    -------
+    callable
+        A callable with signature ``(u, v, edge_attrs)`` that returns the
+        cost of sending one unit of flow through the edge joining nodes
+        `u` and `v`.
+
+    Notes
+    -----
+    If `weight` is a string and the specified attribute is not present on
+    an edge, that edge is assumed to have zero cost.
+    """
+    if callable(weight):
+        return weight
+    return lambda u, v, data: data.get(weight, 0)
+
+
+def _visible_edges(G, capacity, weight):
+    """Returns the edges and the self-loops of G that are not hidden.
+
+    Both are lists of ``(u, v, key, capacity, cost)`` tuples. The key is 0
+    if G is not a multigraph. An edge is hidden if either its capacity or
+    its cost is None.
+    """
+    capacity = _capacity_function(G, capacity)
+    weight = _cost_function(G, weight)
+    if G.is_multigraph():
+        all_edges = G.edges(keys=True, data=True)
+    else:
+        all_edges = ((u, v, 0, data) for u, v, data in G.edges(data=True))
+
+    edges = []
+    selfloops = []
+    for u, v, key, data in all_edges:
+        cap = capacity(u, v, data)
+        if cap is None:
+            continue
+        cost = weight(u, v, data)
+        if cost is None:
+            continue
+        if u == v:
+            selfloops.append((u, v, key, cap, cost))
+        else:
+            edges.append((u, v, key, cap, cost))
+    return edges, selfloops
+
+
+def _zero_flow_dict(G):
+    """Returns a flow dictionary with flow 0 on every edge of G."""
+    flow_dict = {}
+    for u, neighbors in G.adjacency():
+        if G.is_multigraph():
+            flow_dict[u] = {v: dict.fromkeys(keys, 0) for v, keys in neighbors.items()}
+        else:
+            flow_dict[u] = dict.fromkeys(neighbors, 0)
+    return flow_dict
