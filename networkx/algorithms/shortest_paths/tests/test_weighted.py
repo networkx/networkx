@@ -355,6 +355,44 @@ class TestWeightedPath(WeightedTestBase):
         d.add_edge("b", "a", w=-1)
         assert nx.negative_edge_cycle(d, weight="w")
 
+    @pytest.mark.parametrize("heuristic", [True, False])
+    def test_negative_edge_cycle_graph_views(self, heuristic):
+        G = nx.DiGraph()
+        G.add_weighted_edges_from([(0, 1, 1), (1, 2, -3), (2, 0, 1), (3, 4, 2)])
+        assert nx.negative_edge_cycle(G.subgraph([0, 1, 2]), heuristic=heuristic)
+        assert not nx.negative_edge_cycle(G.subgraph([0, 1, 3, 4]), heuristic=heuristic)
+        assert nx.negative_edge_cycle(G.reverse(copy=False), heuristic=heuristic)
+        assert nx.negative_edge_cycle(nx.freeze(G.copy()), heuristic=heuristic)
+
+    @pytest.mark.parametrize("heuristic", [True, False])
+    def test_negative_edge_cycle_weight_function(self, heuristic):
+        G = nx.DiGraph()
+        G.add_edge(0, 1, cost=1)
+        G.add_edge(1, 2, cost=-3)
+        G.add_edge(2, 0, cost=1)
+        G.add_edge(2, 3, cost=5)
+        seen = []
+
+        def cost(u, v, d):
+            seen.append((u, v))
+            return d["cost"]
+
+        assert nx.negative_edge_cycle(G, weight=cost, heuristic=heuristic)
+        # The weight function only sees edges of G
+        assert set(seen) <= set(G.edges)
+        # A weight function returning None hides the edge
+        G.edges[1, 2]["hidden"] = True
+
+        def hide(u, v, d):
+            return None if d.get("hidden") else d["cost"]
+
+        assert not nx.negative_edge_cycle(G, weight=hide, heuristic=heuristic)
+        G.add_edge(3, 2, cost=-6)
+        assert nx.negative_edge_cycle(G, weight=hide, heuristic=heuristic)
+        assert nx.negative_edge_cycle(
+            G, weight=lambda u, v, d: d.get("cost"), heuristic=heuristic
+        )
+
     def test_weight_function(self):
         """Tests that a callable weight is interpreted as a weight
         function instead of an edge attribute.
