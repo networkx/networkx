@@ -38,6 +38,7 @@ __all__ = [
     "k_crust",
     "k_corona",
     "k_truss",
+    "truss_number",
     "onion_layers",
 ]
 
@@ -486,6 +487,69 @@ def k_truss(G, k):
         H.remove_nodes_from(list(nx.isolates(H)))
 
     return H
+
+
+@nx.utils.not_implemented_for("multigraph")
+@nx.utils.not_implemented_for("directed")
+@nx._dispatchable
+def truss_number(G):
+    """Return the largest k for which each edge belongs to the k-truss.
+
+    An edge in a k-truss belongs to at least k - 2 triangles within that
+    subgraph. Edges outside all triangles have truss number 2.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+        Undirected simple graph without self-loops.
+
+    Returns
+    -------
+    dict
+        Truss numbers keyed by edge tuples as yielded by ``G.edges``.
+
+    Examples
+    --------
+    >>> G = nx.complete_graph(3)
+    >>> G.add_edge(2, 3)
+    >>> nx.truss_number(G) == {(0, 1): 3, (0, 2): 3, (1, 2): 3, (2, 3): 2}
+    True
+
+    See Also
+    --------
+    k_truss, core_number
+    """
+    if nx.number_of_selfloops(G):
+        raise nx.NetworkXNotImplemented("Self-loops are not permitted.")
+
+    # Store the original edge orientation for both directions of traversal.
+    adj = {u: {} for u in G}
+    for edge in G.edges:
+        u, v = edge
+        adj[u][v] = adj[v][u] = edge
+
+    support = {e: len(adj[e[0]].keys() & adj[e[1]].keys()) for e in G.edges}
+    buckets = [set() for _ in range(max(support.values(), default=0) + 1)]
+    for edge, count in support.items():
+        buckets[count].add(edge)
+
+    numbers = {}
+    for level, bucket in enumerate(buckets):
+        while bucket:
+            edge = bucket.pop()
+            numbers[edge] = level + 2
+            u, v = edge
+            del adj[u][v], adj[v][u]
+            # Each remaining triangle disappears once. Its other edges
+            # cannot fall below the level currently being peeled.
+            for w in adj[u].keys() & adj[v].keys():
+                for other in (adj[u][w], adj[v][w]):
+                    count = support[other]
+                    if count > level:
+                        buckets[count].remove(other)
+                        support[other] -= 1
+                        buckets[count - 1].add(other)
+    return numbers
 
 
 @nx.utils.not_implemented_for("multigraph")

@@ -12,4 +12,5 @@ Cores
    k_crust
    k_corona
    k_truss
+   truss_number
    onion_layers
