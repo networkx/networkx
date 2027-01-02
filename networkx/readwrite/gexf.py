@@ -64,7 +64,8 @@ def write_gexf(G, path, encoding="utf-8", prettyprint=True, version="1.2draft"):
     prettyprint : bool (optional, default: True)
        If True use line breaks and indenting in output XML.
     version : string (optional, default: '1.2draft')
-       The version of GEXF to be used for nodes attributes checking
+       The version of GEXF to be used for nodes attributes checking.
+       Supported values: "1.1draft", "1.2draft", "1.3"
 
     Raises
     ------
@@ -168,8 +169,8 @@ def generate_gexf(G, encoding="utf-8", prettyprint=True, version="1.2draft"):
     prettyprint : bool (optional, default: True)
        If True use line breaks and indenting in output XML.
     version : string (default: 1.2draft)
-       Version of GEFX File Format (see http://gexf.net/schema.html)
-       Supported values: "1.1draft", "1.2draft"
+       Version of GEXF File Format (see http://gexf.net/schema.html)
+       Supported values: "1.1draft", "1.2draft", "1.3"
 
     Yields
     ------
@@ -248,8 +249,8 @@ def read_gexf(path, node_type=None, relabel=False, version="1.2draft"):
        If True relabel the nodes to use the GEXF node "label" attribute
        instead of the node "id" attribute as the NetworkX node label.
     version : string (default: 1.2draft)
-    Version of GEFX File Format (see http://gexf.net/schema.html)
-       Supported values: "1.1draft", "1.2draft"
+       Version of GEXF File Format (see http://gexf.net/schema.html)
+       Supported values: "1.1draft", "1.2draft", "1.3"
 
     Returns
     -------
@@ -306,7 +307,7 @@ class GEXF:
         "1.3": {
             "NS_GEXF": "http://gexf.net/1.3",
             "NS_VIZ": "http://gexf.net/1.3/viz",
-            "NS_XSI": "http://w3.org/2001/XMLSchema-instance",
+            "NS_XSI": "http://www.w3.org/2001/XMLSchema-instance",
             "SCHEMALOCATION": " ".join(
                 [
                     "http://gexf.net/1.3",
@@ -319,13 +320,18 @@ class GEXF:
 
     def construct_types(self):
         types = [
+            (int, "byte"),
+            (int, "short"),
+            (int, "biginteger"),
             (int, "integer"),
+            (float, "bigdecimal"),
             (float, "float"),
             (float, "double"),
             (bool, "boolean"),
             (list, "string"),
             (dict, "string"),
             (int, "long"),
+            (str, "char"),
             (str, "liststring"),
             (str, "anyURI"),
             (str, "string"),
@@ -358,6 +364,34 @@ class GEXF:
 
         self.xml_type = dict(types)
         self.python_type = dict(reversed(a) for a in types)
+        self.xml_list_type = {
+            "integer": "listinteger",
+            "int": "listinteger",
+            "long": "listlong",
+            "short": "listshort",
+            "byte": "listbyte",
+            "biginteger": "listbiginteger",
+            "float": "listfloat",
+            "double": "listdouble",
+            "bigdecimal": "listbigdecimal",
+            "boolean": "listboolean",
+            "string": "liststring",
+            "anyURI": "liststring",
+            "char": "listchar",
+        }
+        self.list_elem_type = {
+            "listinteger": "integer",
+            "listlong": "long",
+            "listshort": "short",
+            "listbyte": "byte",
+            "listbiginteger": "biginteger",
+            "listfloat": "float",
+            "listdouble": "double",
+            "listbigdecimal": "bigdecimal",
+            "listboolean": "boolean",
+            "liststring": "string",
+            "listchar": "char",
+        }
 
     # http://www.w3.org/TR/xmlschema-2/#boolean
     convert_bool = {
@@ -573,20 +607,70 @@ class GEXFWriter(GEXF):
             edges_element.append(edge_element)
         graph_element.append(edges_element)
 
+    def _is_dynamic_data(self, v):
+        return len(v) > 0 and all(
+            isinstance(item, tuple) and len(item) == 3 for item in v
+        )
+
+    def _format_scalar(self, val, val_type):
+        if isinstance(val, bool):
+            return str(val).lower()
+        s = str(val)
+        if self.xml_type.get(val_type) in ("float", "double", "bigdecimal"):
+            if s == "inf":
+                return "INF"
+            if s == "nan":
+                return "NaN"
+            if s == "-inf":
+                return "-INF"
+        return s
+
+    def _format_list_value_1_3(self, title, v):
+        if len(v) == 0:
+            return None, "[]"
+        elem_list_types = []
+        for el in v:
+            el_type = type(el)
+            if el_type in (list, dict) or el_type not in self.xml_type:
+                raise TypeError(f"attribute value type is not allowed: {el_type}")
+            elem_list_types.append(self.xml_list_type[self.xml_type[el_type]])
+        list_type = elem_list_types[0]
+        for t in elem_list_types[1:]:
+            if t != list_type:
+                raise ValueError(
+                    f"Attribute {title} has type {list_type} but value {t} was given."
+                )
+        if list_type in ("liststring", "listchar"):
+            items = []
+            for el in v:
+                s = str(el)
+                if (
+                    s == ""
+                    or s != s.strip()
+                    or any(c in s for c in (",", "[", "]", "'", '"', "\\"))
+                ):
+                    escaped = s.replace("\\", "\\\\").replace("'", "\\'")
+                    items.append(f"'{escaped}'")
+                else:
+                    items.append(s)
+        else:
+            items = [self._format_scalar(el, type(el)) for el in v]
+        return list_type, f"[{', '.join(items)}]"
+
     def add_attributes(self, node_or_edge, xml_obj, data, default):
         # Add attrvalues to node or edge
         attvalues = Element("attvalues")
         if len(data) == 0:
             return data
-        mode = "static"
         for k, v in data.items():
+            mode = "static"
             # rename generic multigraph key to avoid any name conflict
             if k == "key":
                 k = "networkx_key"
             val_type = type(v)
             if val_type not in self.xml_type:
                 raise TypeError(f"attribute value type is not allowed: {val_type}")
-            if isinstance(v, list):
+            if isinstance(v, list) and self._is_dynamic_data(v):
                 # dynamic data
                 for val, start, end in v:
                     val_type = type(val)
@@ -601,43 +685,30 @@ class GEXFWriter(GEXF):
                 for val, start, end in v:
                     e = Element("attvalue")
                     e.attrib["for"] = attr_id
-                    if isinstance(val, bool):
-                        e.attrib["value"] = str(val).lower()
-                    else:
-                        e.attrib["value"] = str(val)
-                        # Handle nan, inf, -inf differently
-                        if val_type is float:
-                            if e.attrib["value"] == "inf":
-                                e.attrib["value"] = "INF"
-                            elif e.attrib["value"] == "nan":
-                                e.attrib["value"] = "NaN"
-                            elif e.attrib["value"] == "-inf":
-                                e.attrib["value"] = "-INF"
+                    e.attrib["value"] = self._format_scalar(val, val_type)
                     if start is not None:
                         e.attrib["start"] = str(start)
                     if end is not None:
                         e.attrib["end"] = str(end)
                     attvalues.append(e)
+            elif isinstance(v, list) and self.VERSION == "1.3":
+                # static GEXF 1.3 typed list data
+                list_type, formatted_val = self._format_list_value_1_3(str(k), v)
+                attr_id = self.get_attr_id(
+                    str(k), list_type, node_or_edge, default, mode
+                )
+                e = Element("attvalue")
+                e.attrib["for"] = attr_id
+                e.attrib["value"] = formatted_val
+                attvalues.append(e)
             else:
                 # static data
-                mode = "static"
                 attr_id = self.get_attr_id(
                     str(k), self.xml_type[val_type], node_or_edge, default, mode
                 )
                 e = Element("attvalue")
                 e.attrib["for"] = attr_id
-                if isinstance(v, bool):
-                    e.attrib["value"] = str(v).lower()
-                else:
-                    e.attrib["value"] = str(v)
-                    # Handle float nan, inf, -inf differently
-                    if val_type is float:
-                        if e.attrib["value"] == "inf":
-                            e.attrib["value"] = "INF"
-                        elif e.attrib["value"] == "nan":
-                            e.attrib["value"] = "NaN"
-                        elif e.attrib["value"] == "-inf":
-                            e.attrib["value"] = "-INF"
+                e.attrib["value"] = self._format_scalar(v, val_type)
                 attvalues.append(e)
         xml_obj.append(attvalues)
         return data
@@ -645,8 +716,22 @@ class GEXFWriter(GEXF):
     def get_attr_id(self, title, attr_type, edge_or_node, default, mode):
         # find the id of the attribute or generate a new id
         try:
-            existing_id = self.attr[edge_or_node][mode][title]["id"]
-            existing_type = self.attr[edge_or_node][mode][title]["attr_type"]
+            entry = self.attr[edge_or_node][mode][title]
+            existing_id = entry["id"]
+            existing_type = entry["attr_type"]
+
+            if attr_type is None:
+                if existing_type not in self.list_elem_type:
+                    raise ValueError(
+                        f"Attribute {title} has type {existing_type} but value liststring was given."
+                    )
+                return existing_id
+
+            if entry.get("empty_list") and attr_type in self.list_elem_type:
+                entry["attr_type"] = attr_type
+                entry["empty_list"] = False
+                entry["element"].set("type", attr_type)
+                return existing_id
 
             # Check if the type of the attribute value is consistent with the type of the attribute
             if existing_type != attr_type:
@@ -658,16 +743,36 @@ class GEXFWriter(GEXF):
         except KeyError:
             # generate new id
             new_id = str(next(self.attr_id))
-            self.attr[edge_or_node][mode][title] = {}
-            self.attr[edge_or_node][mode][title]["id"] = new_id
-            self.attr[edge_or_node][mode][title]["attr_type"] = attr_type
-            attr_kwargs = {"id": new_id, "title": title, "type": attr_type}
-            attribute = Element("attribute", **attr_kwargs)
-            # add subelement for data default value if present
             default_title = default.get(title)
+            default_text = None
             if default_title is not None:
+                if self.VERSION == "1.3" and isinstance(default_title, list):
+                    def_type, default_text = self._format_list_value_1_3(
+                        title, default_title
+                    )
+                    if attr_type is None:
+                        attr_type = def_type
+                    elif def_type is not None and def_type != attr_type:
+                        raise ValueError(
+                            f"Attribute {title} has type {attr_type} but default {def_type} was given."
+                        )
+                else:
+                    default_text = str(default_title)
+
+            is_empty_list = attr_type is None
+            xml_attr_type = "liststring" if is_empty_list else attr_type
+            attr_kwargs = {"id": new_id, "title": title, "type": xml_attr_type}
+            attribute = Element("attribute", **attr_kwargs)
+            self.attr[edge_or_node][mode][title] = {
+                "id": new_id,
+                "attr_type": xml_attr_type,
+                "empty_list": is_empty_list,
+                "element": attribute,
+            }
+            # add subelement for data default value if present
+            if default_text is not None:
                 default_element = Element("default")
-                default_element.text = str(default_title)
+                default_element.text = default_text
                 attribute.append(default_element)
             # new insert it into the XML
             attributes_element = None
@@ -1103,6 +1208,69 @@ class GEXFReader(GEXF):
         if edge_direction == "mutual":
             G.add_edge(target, source, key=edge_id, **data)
 
+    def _parse_gexf_list(self, raw_value, elem_atype):
+        if raw_value is None:
+            return []
+        s = raw_value.strip()
+        if s == "" or s == "[]":
+            return []
+        if s.startswith("[") and s.endswith("]"):
+            inner = s[1:-1]
+        else:
+            inner = s
+        if inner.strip() == "":
+            return []
+
+        tokens = []
+        i = 0
+        n = len(inner)
+        while i < n:
+            while i < n and inner[i].isspace():
+                i += 1
+            if i >= n:
+                break
+            if inner[i] in ("'", '"'):
+                quote = inner[i]
+                i += 1
+                buf = []
+                while i < n:
+                    ch = inner[i]
+                    if ch == "\\" and i + 1 < n:
+                        buf.append(inner[i + 1])
+                        i += 2
+                    elif ch == quote:
+                        i += 1
+                        break
+                    else:
+                        buf.append(ch)
+                        i += 1
+                tokens.append("".join(buf))
+                while i < n and inner[i].isspace():
+                    i += 1
+                if i < n and inner[i] == ",":
+                    i += 1
+            else:
+                start_idx = i
+                while i < n and inner[i] != ",":
+                    i += 1
+                tokens.append(inner[start_idx:i].strip())
+                if i < n and inner[i] == ",":
+                    i += 1
+
+        if elem_atype == "boolean":
+            return [self.convert_bool[tok] for tok in tokens]
+        conv = self.python_type[elem_atype]
+        return [conv(tok) for tok in tokens]
+
+    def _decode_attr_value(self, atype, raw_value):
+        if atype == "boolean":
+            return self.convert_bool[raw_value]
+        if atype in self.list_elem_type and (
+            atype != "liststring" or self.VERSION == "1.3"
+        ):
+            return self._parse_gexf_list(raw_value, self.list_elem_type[atype])
+        return self.python_type[atype](raw_value)
+
     def decode_attr_elements(self, gexf_keys, obj_xml):
         # Use the key information to decode the attr XML
         attr = {}
@@ -1117,11 +1285,7 @@ class GEXFReader(GEXF):
                 except KeyError as err:
                     raise nx.NetworkXError(f"No attribute defined for={key}.") from err
                 atype = gexf_keys[key]["type"]
-                value = a.get("value")
-                if atype == "boolean":
-                    value = self.convert_bool[value]
-                else:
-                    value = self.python_type[atype](value)
+                value = self._decode_attr_value(atype, a.get("value"))
                 if gexf_keys[key]["mode"] == "dynamic":
                     # for dynamic graphs use list of three-tuples
                     # [(value1,start1,end1), (value2,start2,end2), etc]
@@ -1150,11 +1314,7 @@ class GEXFReader(GEXF):
             # check for the 'default' subelement of key element and add
             default = k.find(f"{{{self.NS_GEXF}}}default")
             if default is not None:
-                if atype == "boolean":
-                    value = self.convert_bool[default.text]
-                else:
-                    value = self.python_type[atype](default.text)
-                defaults[title] = value
+                defaults[title] = self._decode_attr_value(atype, default.text)
         return attrs, defaults
 
 
