@@ -723,3 +723,225 @@ gexf.net/1.2draft http://www.gexf.net/1.2draft/gexf.xsd" version="1.2">
         assert H.graph.get("keywords") == "test, network, graph"
         assert sorted(G.nodes()) == sorted(H.nodes())
         assert sorted(G.edges()) == sorted(H.edges())
+
+
+@pytest.mark.parametrize("version", ("1.1draft", "1.2draft"))
+def test_static_list_attributes_legacy_versions(version):
+    """Non-dynamic list attributes should serialize as static strings in <1.3
+    instead of failing to unpack as (value, start, end) triples. See gh-5597."""
+    G = nx.Graph()
+    G.add_node(
+        0,
+        floats=[0.1, 0.2, 0.3, 0.4],
+        two_ints=[1, 2],
+        empty=[],
+        three_char_strs=["abc", "def"],
+        nested=[[1, 2], [3, 4]],
+    )
+    G.add_edge(0, 1, weights=[1.0, 2.0])
+
+    fh = io.BytesIO()
+    nx.write_gexf(G, fh, version=version)
+    fh.seek(0)
+    H = nx.read_gexf(fh, node_type=int, version=version)
+
+    assert H.graph["mode"] == "static"
+    assert H.nodes[0]["floats"] == "[0.1, 0.2, 0.3, 0.4]"
+    assert H.nodes[0]["two_ints"] == "[1, 2]"
+    assert H.nodes[0]["empty"] == "[]"
+    assert H.nodes[0]["three_char_strs"] == "['abc', 'def']"
+    assert H.nodes[0]["nested"] == "[[1, 2], [3, 4]]"
+    assert H.edges[0, 1]["weights"] == "[1.0, 2.0]"
+
+
+def test_mixed_dynamic_and_static_attributes_same_node():
+    """A dynamic attribute on a node must not leak mode='dynamic' to a
+    following static attribute on the same node."""
+    G = nx.Graph()
+    G.add_node(0, dyn=[(10, 1, 2), (20, 2, 3)], tags=["ml", "graph"])
+
+    fh = io.BytesIO()
+    nx.write_gexf(G, fh, version="1.3")
+    fh.seek(0)
+    H = nx.read_gexf(fh, node_type=int)
+
+    assert H.graph["mode"] == "dynamic"
+    assert H.nodes[0]["dyn"] == [(10, 1, 2), (20, 2, 3)]
+    assert H.nodes[0]["tags"] == ["ml", "graph"]
+
+
+def test_gexf_v1_3_list_attributes_round_trip():
+    """GEXF 1.3 typed list attributes round-trip to typed Python lists."""
+    from math import isnan
+
+    G = nx.DiGraph()
+    G.graph["node_default"] = {"tags": ["default_a", "default_b"]}
+    G.graph["edge_default"] = {"scores": [0, 1]}
+    G.add_node(
+        0,
+        ints=[1, -2, 3],
+        floats=[1.5, -0.25, float("inf"), float("-inf"), float("nan")],
+        bools=[True, False, True],
+        tags=["foo", "bar"],
+        tricky_strs=["hello, world", "it's", "", " [x] ", 'a"b', "c\\d"],
+        empty_all=[],
+        empty_first=[],
+        empty_second=[10, 20],
+    )
+    G.add_node(
+        1,
+        empty_all=[],
+        empty_first=[30, 40],
+        empty_second=[],
+    )
+    G.add_edge(0, 1, scores=[100, 200], flags=[False, True])
+
+    xml_text = "\n".join(nx.generate_gexf(G, version="1.3"))
+    assert 'type="listlong"' in xml_text
+    assert 'type="listdouble"' in xml_text
+    assert 'type="listboolean"' in xml_text
+    assert 'type="liststring"' in xml_text
+    assert 'value="[true, false, true]"' in xml_text
+    assert 'value="[foo, bar]"' in xml_text
+
+    fh = io.BytesIO(xml_text.encode("utf-8"))
+    H = nx.read_gexf(fh, node_type=int)
+
+    assert H.nodes[0]["ints"] == [1, -2, 3]
+    assert H.nodes[0]["floats"][:4] == [1.5, -0.25, float("inf"), float("-inf")]
+    assert isnan(H.nodes[0]["floats"][4])
+    assert H.nodes[0]["bools"] == [True, False, True]
+    assert H.nodes[0]["tags"] == ["foo", "bar"]
+    assert H.nodes[0]["tricky_strs"] == [
+        "hello, world",
+        "it's",
+        "",
+        " [x] ",
+        'a"b',
+        "c\\d",
+    ]
+    assert H.nodes[0]["empty_all"] == []
+    assert H.nodes[1]["empty_all"] == []
+    assert H.nodes[0]["empty_first"] == []
+    assert H.nodes[1]["empty_first"] == [30, 40]
+    assert H.nodes[0]["empty_second"] == [10, 20]
+    assert H.nodes[1]["empty_second"] == []
+    assert H.edges[0, 1]["scores"] == [100, 200]
+    assert H.edges[0, 1]["flags"] == [False, True]
+    assert H.graph["node_default"] == {"tags": ["default_a", "default_b"]}
+    assert H.graph["edge_default"] == {"scores": [0, 1]}
+
+
+def test_gexf_v1_3_primer_list_types_read():
+    """Read GEXF 1.3 list types formatted per the GEXF 1.3 Primer & XSD."""
+    data = """<?xml version="1.0" encoding="UTF-8"?>
+<gexf xmlns="http://gexf.net/1.3" version="1.3">
+  <graph mode="static" defaultedgetype="directed">
+    <attributes class="node">
+      <attribute id="0" title="hobby" type="liststring">
+        <default>[ski, dance]</default>
+      </attribute>
+      <attribute id="1" title="quoted" type="liststring"/>
+      <attribute id="2" title="counts" type="listinteger"/>
+      <attribute id="3" title="shorts" type="listshort"/>
+      <attribute id="4" title="bytes" type="listbyte"/>
+      <attribute id="5" title="bigints" type="listbiginteger"/>
+      <attribute id="6" title="floats" type="listfloat"/>
+      <attribute id="7" title="decimals" type="listbigdecimal"/>
+      <attribute id="8" title="chars" type="listchar"/>
+      <attribute id="9" title="flags" type="listboolean"/>
+    </attributes>
+    <nodes>
+      <node id="0" label="A">
+        <attvalues>
+          <attvalue for="0" value="[foo3, foo2]"/>
+          <attvalue for="1" value="['foo, 1', &quot;bar, 2&quot;]"/>
+          <attvalue for="2" value="[1, 2, 3]"/>
+          <attvalue for="3" value="[4, 5]"/>
+          <attvalue for="4" value="[6, 7]"/>
+          <attvalue for="5" value="[1000000000000]"/>
+          <attvalue for="6" value="[1.25, 2.5]"/>
+          <attvalue for="7" value="[3.75]"/>
+          <attvalue for="8" value="[a, b]"/>
+          <attvalue for="9" value="[true, false]"/>
+        </attvalues>
+      </node>
+      <node id="1" label="B">
+        <attvalues>
+          <attvalue for="0" value=""/>
+          <attvalue for="2" value="[]"/>
+        </attvalues>
+      </node>
+    </nodes>
+    <edges/>
+  </graph>
+</gexf>
+"""
+    G = nx.read_gexf(io.BytesIO(data.encode("utf-8")))
+    assert G.graph["node_default"]["hobby"] == ["ski", "dance"]
+    assert G.nodes["0"]["hobby"] == ["foo3", "foo2"]
+    assert G.nodes["0"]["quoted"] == ["foo, 1", "bar, 2"]
+    assert G.nodes["0"]["counts"] == [1, 2, 3]
+    assert G.nodes["0"]["shorts"] == [4, 5]
+    assert G.nodes["0"]["bytes"] == [6, 7]
+    assert G.nodes["0"]["bigints"] == [1000000000000]
+    assert G.nodes["0"]["floats"] == [1.25, 2.5]
+    assert G.nodes["0"]["decimals"] == [3.75]
+    assert G.nodes["0"]["chars"] == ["a", "b"]
+    assert G.nodes["0"]["flags"] == [True, False]
+    assert G.nodes["1"]["hobby"] == []
+    assert G.nodes["1"]["counts"] == []
+
+
+def test_gexf_v1_3_list_validation_errors():
+    """Mixed or unsupported list element types raise ValueError / TypeError in v1.3."""
+    # Mixed types within one list
+    G = nx.Graph()
+    G.add_node(0, bad=[1, "a"])
+    with pytest.raises(ValueError, match="Attribute bad has type listlong"):
+        nx.write_gexf(G, io.BytesIO(), version="1.3")
+
+    # bool and int in same list should not silently coerce
+    G = nx.Graph()
+    G.add_node(0, bad=[True, 1])
+    with pytest.raises(ValueError, match="Attribute bad has type listboolean"):
+        nx.write_gexf(G, io.BytesIO(), version="1.3")
+
+    # Mixed list types across nodes
+    G = nx.Graph()
+    G.add_node(0, items=[1, 2])
+    G.add_node(1, items=["a", "b"])
+    with pytest.raises(ValueError, match="Attribute items has type listlong"):
+        nx.write_gexf(G, io.BytesIO(), version="1.3")
+
+    # Scalar on one node and empty list on another node
+    G = nx.Graph()
+    G.add_node(0, items=42)
+    G.add_node(1, items=[])
+    with pytest.raises(ValueError, match="Attribute items has type long"):
+        nx.write_gexf(G, io.BytesIO(), version="1.3")
+
+    # Nested list or dict element in v1.3
+    for bad_val in ([[1, 2]], [{"a": 1}]):
+        G = nx.Graph()
+        G.add_node(0, nested=bad_val)
+        with pytest.raises(TypeError, match="attribute value type is not allowed"):
+            nx.write_gexf(G, io.BytesIO(), version="1.3")
+
+
+def test_gexf_v1_3_numpy_list_attributes():
+    np = pytest.importorskip("numpy")
+    G = nx.Graph()
+    G.add_node(
+        0, ints=[np.int64(1), np.int64(2)], floats=[np.float32(0.5), np.float32(1.5)]
+    )
+
+    fh = io.BytesIO()
+    nx.write_gexf(G, fh, version="1.3")
+    fh.seek(0)
+    H = nx.read_gexf(fh, node_type=int)
+
+    assert H.nodes[0]["ints"] == [1, 2]
+    assert all(type(x) is int for x in H.nodes[0]["ints"])
+    assert H.nodes[0]["floats"] == [0.5, 1.5]
+    assert all(type(x) is float for x in H.nodes[0]["floats"])
